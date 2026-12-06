@@ -1,0 +1,43 @@
+;Two-setup G54 -> part-off -> G55 flip cleanup demonstration
+;Keep tool offsets & travel inside X:[-5,63.58], Z:[-54.85,15]
+G21 G18 G40 G49 G80 G90 G07 G94
+
+;--- OP1: Work offset G54 ---
+G54
+T2 M6 G43
+G96 D1800 S130 M3
+G95 F0.12
+G00 X28.0 Z5.0
+G00 Z0.0
+G01 X0.0
+G00 Z2.0
+G00 X20.0
+G01 Z-12.0
+G01 X26.0
+G00 Z-12.0 X30.0
+
+;Part off at Z-26.0 leaving 1 mm Op2 back-face allowance
+T3 M6 G43
+G96 D1500 S90 M3
+G95 F0.06
+G00 X30.0 Z-26.0
+G01 X0.5
+G00 X34.0
+G00 Z10.0
+
+;--- OP2: Flip into bored soft jaws on G55 ---
+G55
+(MSG, Flip workpiece 180 deg into bored soft jaws at G55 backstop)
+T2 M6 G43
+G96 D1800 S140 M3
+G95 F0.10
+G00 X28.0 Z5.0
+G00 Z0.0
+G01 X-0.5
+G00 Z2.0
+G00 X24.0
+G01 Z-10.0
+G00 X32.0 Z10.0
+
+M5
+M2

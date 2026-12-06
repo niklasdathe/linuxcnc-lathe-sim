@@ -1,0 +1,57 @@
+# Simulated spindle inertia ramp, encoder feedback, and at-speed detection.
+# Supports G96 constant surface speed, G95 feed/rev, and G33/G76 threading.
+# Original configuration (MIT OR Apache-2.0).
+
+loadrt sim_spindle names=sim_spindle
+setp sim_spindle.scale 0.016666667
+
+loadrt limit2 names=spindle_ramp
+setp spindle_ramp.maxv 1500.0
+
+loadrt lowpass names=spindle_mass
+setp spindle_mass.gain 0.15
+
+loadrt scale names=spindle_rpm_to_rps
+setp spindle_rpm_to_rps.gain 0.016666667
+
+loadrt near names=spindle_at_speed_cmp
+setp spindle_at_speed_cmp.scale 1.05
+setp spindle_at_speed_cmp.difference 15.0
+
+# Speed command -> inertia ramp -> encoder & lowpass feedback -> at-speed comparator.
+net spindle-cmd-rpm <= spindle.0.speed-out
+net spindle-cmd-rpm => spindle_ramp.in
+net spindle-cmd-rpm => spindle_at_speed_cmp.in1
+
+net spindle-ramped-rpm <= spindle_ramp.out
+net spindle-ramped-rpm => sim_spindle.velocity-cmd
+net spindle-ramped-rpm => spindle_mass.in
+
+net spindle-rpm-filtered <= spindle_mass.out
+net spindle-rpm-filtered => spindle_rpm_to_rps.in
+net spindle-rpm-filtered => spindle_at_speed_cmp.in2
+
+net spindle-fb-rps <= spindle_rpm_to_rps.out
+net spindle-fb-rps => spindle.0.speed-in
+
+net spindle-at-speed <= spindle_at_speed_cmp.out
+net spindle-at-speed => spindle.0.at-speed
+
+# Spindle encoder revolutions & index enable (for G33/G76 threading).
+net spindle-index-enable <=> spindle.0.index-enable
+net spindle-index-enable <=> sim_spindle.index-enable
+
+net spindle-revs <= sim_spindle.position-fb
+net spindle-revs => spindle.0.revs
+
+# Spindle direction & orient loopback.
+net spindle-fwd    <= spindle.0.forward
+net spindle-rev    <= spindle.0.reverse
+net spindle-orient <= spindle.0.orient
+net spindle-orient => spindle.0.is-oriented
+
+addf spindle_ramp         servo-thread
+addf spindle_mass         servo-thread
+addf spindle_rpm_to_rps   servo-thread
+addf spindle_at_speed_cmp servo-thread
+addf sim_spindle          servo-thread

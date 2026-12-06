@@ -1,0 +1,23 @@
+# Core 2-axis XZ lathe kinematics, motion loop, and E-stop loopback.
+# Original configuration (MIT OR Apache-2.0).
+
+loadrt [KINS]KINEMATICS
+loadrt [EMCMOT]EMCMOT base_period_nsec=[EMCMOT]BASE_PERIOD servo_period_nsec=[EMCMOT]SERVO_PERIOD num_joints=[KINS]JOINTS
+
+addf motion-command-handler servo-thread
+addf motion-controller servo-thread
+
+# Ideal closed-loop joint position feedback for X (joint 0) and Z (joint 1).
+net j0-pos <= joint.0.motor-pos-cmd
+net j0-pos => joint.0.motor-pos-fb
+
+net j1-pos <= joint.1.motor-pos-cmd
+net j1-pos => joint.1.motor-pos-fb
+
+# E-stop loopback for software simulation.
+net estop-loop <= iocontrol.0.user-enable-out
+net estop-loop => iocontrol.0.emc-enable-in
+
+# Coolant state signals exposed for optional GUI / Vismach indicators.
+net coolant-flood <= iocontrol.0.coolant-flood
+net coolant-mist  <= iocontrol.0.coolant-mist

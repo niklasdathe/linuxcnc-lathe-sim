@@ -1,0 +1,6 @@
+T1 P1 D0.800000 I+95.000000 J+15.000000 Q2 ; Station 1: OD Rougher
+T2 P2 D0.400000 I+93.000000 J+38.000000 Q2 ; Station 2: OD Finisher
+T3 P3 D0.200000 I+0.000000  J+0.000000  Q8 ; Station 3: Grooving / Parting 3mm
+T4 P4 D0.100000 I+0.000000  J+0.000000  Q8 ; Station 4: OD Threading
+T5 P5 D10.000000 Q9 ; Station 5: Axial Drill D10
+T6 P6 D0.200000 I+185.000000 J+240.000000 Q1 ; Station 6: ID Boring Bar

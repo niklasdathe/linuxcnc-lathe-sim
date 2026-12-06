@@ -1,0 +1,401 @@
+#!/usr/bin/env python3
+"""Headless LinuxCNC 2.10 `uspace` runner for lathe simulation configurations.
+
+Supports configs composed with `#INCLUDE`, Stages temporary `DISPLAY` driver and
+writable `sim.var` / `tool.tbl` files without modifying the repository, executes a
+G-code program through LinuxCNC's task controller and real-time motion loop, and
+reports observed axis bounds, tools, and errors as JSON.
+
+Original tooling for linuxcnc-lathe-sim (MIT OR Apache-2.0).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+
+def strip_comment(line: str) -> str:
+    for idx, ch in enumerate(line):
+        if ch in ("#", ";"):
+            return line[:idx]
+    return line
+
+
+def flatten_ini_lines(path: str, visited: set[str] | None = None) -> list[tuple[str, str]]:
+    """Expand `#INCLUDE` directives recursively, tagging each line with its source dir."""
+    abs_path = os.path.abspath(path)
+    if visited is None:
+        visited = set()
+    if abs_path in visited:
+        raise RuntimeError(f"Recursive #INCLUDE detected at {abs_path}")
+    visited.add(abs_path)
+
+    base_dir = os.path.dirname(abs_path)
+    out: list[tuple[str, str]] = []
+    with open(abs_path, "r", encoding="utf-8") as fh:
+        for raw in fh:
+            stripped = raw.strip()
+            if stripped.upper().startswith("#INCLUDE"):
+                target = stripped[len("#INCLUDE") :].strip().strip('"').strip("'")
+                inc_path = target if os.path.isabs(target) else os.path.join(base_dir, target)
+                out.extend(flatten_ini_lines(inc_path, visited))
+            else:
+                out.append((base_dir, raw))
+    visited.remove(abs_path)
+    return out
+
+
+def stage_headless_ini(
+    src_ini: str,
+    dst_ini: str,
+    *,
+    display_cmd: str,
+    param_file: str,
+    tool_table: str,
+) -> tuple[float, float]:
+    """Flatten `#INCLUDE`s, normalize relative `HALFILE`s, and inject headless `DISPLAY`."""
+    raw_lines = flatten_ini_lines(src_ini)
+    sections: dict[str, list[tuple[str, str]]] = {}
+    section_order: list[str] = []
+    cur_sec: str | None = None
+
+    for base_dir, raw in raw_lines:
+        clean = strip_comment(raw).strip()
+        if not clean:
+            continue
+        if clean.startswith("[") and "]" in clean:
+            cur_sec = clean[1 : clean.index("]")].strip()
+            if cur_sec not in sections:
+                sections[cur_sec] = []
+                section_order.append(cur_sec)
+            continue
+        if cur_sec is not None and "=" in clean:
+            k, v = clean.split("=", 1)
+            key = k.strip()
+            val = v.strip()
+            if cur_sec == "HAL" and key == "HALFILE" and not val.startswith("LIB:") and not os.path.isabs(val):
+                parts = val.split(None, 1)
+                abs_hal = os.path.abspath(os.path.join(base_dir, parts[0]))
+                val = f"{abs_hal} {parts[1]}" if len(parts) > 1 else abs_hal
+            sections[cur_sec].append((key, val))
+
+    # Override keys for headless CI execution; drop interactive POSTGUI_HALFILE.
+    unit_scale = 1.0
+    max_override = 1.0
+    for k, v in sections.get("TRAJ", []):
+        if k == "LINEAR_UNITS":
+            u = v.strip().lower()
+            unit_scale = 25.4 if u in ("in", "inch", "imperial") else 1.0
+    for k, v in sections.get("DISPLAY", []):
+        if k == "MAX_FEED_OVERRIDE":
+            try:
+                max_override = float(v)
+            except ValueError:
+                pass
+
+    def replace_or_append(sec: str, key: str, value: str) -> None:
+        items = [(k, v) for (k, v) in sections.setdefault(sec, []) if k != key]
+        items.append((key, value))
+        sections[sec] = items
+
+    replace_or_append("DISPLAY", "DISPLAY", display_cmd)
+    replace_or_append("RS274NGC", "PARAMETER_FILE", param_file)
+    replace_or_append("EMCIO", "TOOL_TABLE", tool_table)
+    if "HAL" in sections:
+        sections["HAL"] = [(k, v) for (k, v) in sections["HAL"] if k != "POSTGUI_HALFILE"]
+
+    with open(dst_ini, "w", encoding="utf-8") as fh:
+        for sec in section_order:
+            fh.write(f"[{sec}]\n")
+            for k, v in sections[sec]:
+                fh.write(f"{k} = {v}\n")
+            fh.write("\n")
+
+    return unit_scale, max_override
+
+
+def run_driver(cfg_path: str) -> int:
+    import linuxcnc  # noqa: PLC0415
+
+    with open(cfg_path, "r", encoding="utf-8") as fh:
+        cfg = json.load(fh)
+
+    program = cfg["program"]
+    timeout = float(cfg["timeout"])
+    feed_override = float(cfg["feed_override"])
+    unit_mm = float(cfg["unit_mm"])
+    result_path = cfg["result"]
+
+    errors: list[str] = []
+    messages: list[str] = []
+    tools_seen: list[int] = []
+    x_min = float("inf")
+    x_max = float("-inf")
+    z_min = float("inf")
+    z_max = float("-inf")
+
+    s = linuxcnc.stat()
+    c = linuxcnc.command()
+    e = linuxcnc.error_channel()
+
+    def poll_errors() -> None:
+        while True:
+            msg = e.poll()
+            if msg is None:
+                break
+            kind, text = msg
+            cleaned = text.strip()
+            if not cleaned:
+                continue
+            if kind in (linuxcnc.NML_ERROR, linuxcnc.OPERATOR_ERROR):
+                if cleaned not in errors:
+                    errors.append(cleaned)
+            else:
+                messages.append(cleaned)
+
+    deadline = time.monotonic() + 10.0
+    while True:
+        try:
+            s.poll()
+            break
+        except linuxcnc.error:
+            if time.monotonic() >= deadline:
+                with open(result_path, "w", encoding="utf-8") as fh:
+                    json.dump({"ok": False, "errors": ["Timed out waiting for linuxcnc.stat()"]}, fh)
+                return 1
+            time.sleep(0.02)
+
+    try:
+        c.state(linuxcnc.STATE_ESTOP_RESET)
+        c.wait_complete(5.0)
+        c.state(linuxcnc.STATE_ON)
+        c.wait_complete(5.0)
+        t_on = time.monotonic() + 5.0
+        while time.monotonic() < t_on:
+            s.poll()
+            poll_errors()
+            if s.enabled:
+                break
+            time.sleep(0.02)
+
+        c.home(-1)
+        c.wait_complete(5.0)
+        t_home = time.monotonic() + 5.0
+        while time.monotonic() < t_home:
+            s.poll()
+            poll_errors()
+            joints = max(1, int(s.joints))
+            if all(s.homed[j] == 1 for j in range(joints)):
+                break
+            time.sleep(0.02)
+
+        c.load_tool_table()
+        c.wait_complete(5.0)
+
+        c.mode(linuxcnc.MODE_MDI)
+        c.wait_complete(5.0)
+        c.mdi("G21 G8 G10 L2 P1 X0 Z0")
+        c.wait_complete(5.0)
+        c.mdi("G21 G8 G10 L2 P2 X0 Z0")
+        c.wait_complete(5.0)
+
+        c.mode(linuxcnc.MODE_AUTO)
+        c.wait_complete(5.0)
+        c.feedrate(feed_override)
+        c.wait_complete(2.0)
+        c.program_open(program)
+        c.wait_complete(5.0)
+
+        s.poll()
+        poll_errors()
+        if not errors:
+            c.auto(linuxcnc.AUTO_RUN, 0)
+            saw_active = False
+            was_paused = False
+            run_start = time.monotonic()
+            run_deadline = run_start + timeout
+            while True:
+                s.poll()
+                poll_errors()
+                pos = s.actual_position
+                x_mm = pos[0] * unit_mm
+                z_mm = pos[2] * unit_mm
+                x_min = min(x_min, x_mm)
+                x_max = max(x_max, x_mm)
+                z_min = min(z_min, z_mm)
+                z_max = max(z_max, z_mm)
+                t = int(s.tool_in_spindle)
+                if t > 0 and t not in tools_seen:
+                    tools_seen.append(t)
+
+                paused = bool(s.paused or s.interp_state == linuxcnc.INTERP_PAUSED)
+                if paused and not was_paused:
+                    was_paused = True
+                    c.auto(linuxcnc.AUTO_RESUME)
+                elif not paused:
+                    was_paused = False
+
+                if s.interp_state != linuxcnc.INTERP_IDLE:
+                    saw_active = True
+                elif saw_active or (time.monotonic() - run_start) > 0.35:
+                    break
+
+                if errors or time.monotonic() >= run_deadline:
+                    if time.monotonic() >= run_deadline:
+                        errors.append(f"Program execution timed out after {timeout:.1f}s")
+                    break
+                time.sleep(0.01)
+
+        c.state(linuxcnc.STATE_OFF)
+        c.wait_complete(2.0)
+    except Exception as exc:  # noqa: BLE001
+        errors.append(f"Driver exception: {exc}")
+
+    poll_errors()
+    bounds = (
+        {
+            "x_min_mm": x_min,
+            "x_max_mm": x_max,
+            "z_min_mm": z_min,
+            "z_max_mm": z_max,
+        }
+        if x_min <= x_max and z_min <= z_max
+        else None
+    )
+    payload = {
+        "ok": len(errors) == 0,
+        "errors": errors,
+        "messages": messages,
+        "tools_seen": tools_seen,
+        "bounds": bounds,
+    }
+    with open(result_path, "w", encoding="utf-8") as fh:
+        json.dump(payload, fh, indent=2)
+    return 0
+
+
+def run_outer(args: argparse.Namespace) -> int:
+    lcnc = args.linuxcnc_dir or os.environ.get("LINUXCNC_DIR")
+    if not lcnc:
+        print("Error: --linuxcnc-dir or LINUXCNC_DIR is required", file=sys.stderr)
+        return 2
+    lcnc = os.path.abspath(lcnc)
+    launcher = os.path.join(lcnc, "scripts", "linuxcnc")
+    rip_env = os.path.join(lcnc, "scripts", "rip-environment")
+    if not os.path.exists(launcher) or not os.path.exists(rip_env):
+        print(f"Error: LinuxCNC runtime not found at {lcnc}", file=sys.stderr)
+        return 2
+
+    src_ini = os.path.abspath(args.ini)
+    src_ngc = os.path.abspath(args.ngc)
+    ini_dir = os.path.dirname(src_ini)
+    default_tbl = os.path.join(ini_dir, "tool.tbl")
+    src_tbl = os.path.abspath(args.tool_table) if args.tool_table else (default_tbl if os.path.exists(default_tbl) else None)
+
+    with tempfile.TemporaryDirectory(prefix="lcnc_lathe_sim_") as tmp:
+        ngc_copy = os.path.join(tmp, "program.ngc")
+        shutil.copy2(src_ngc, ngc_copy)
+
+        tbl_copy = os.path.join(tmp, "tool.tbl")
+        if src_tbl:
+            shutil.copy2(src_tbl, tbl_copy)
+        else:
+            with open(tbl_copy, "w", encoding="utf-8") as fh:
+                fh.write("T1 P1 D0.4 Q2\n")
+
+        var_copy = os.path.join(tmp, "sim.var")
+        with open(var_copy, "w", encoding="utf-8") as fh:
+            fh.write("")
+
+        ini_copy = os.path.join(tmp, "machine.ini")
+        driver_sh = os.path.join(tmp, "driver.sh")
+        driver_cfg = os.path.join(tmp, "driver_cfg.json")
+        result_path = os.path.join(tmp, "result.json")
+
+        unit_mm, max_override = stage_headless_ini(
+            src_ini,
+            ini_copy,
+            display_cmd=driver_sh,
+            param_file=var_copy,
+            tool_table=tbl_copy,
+        )
+        effective_override = min(max(args.feed_override, 0.1), max(max_override, 1.0))
+
+        with open(driver_cfg, "w", encoding="utf-8") as fh:
+            json.dump(
+                {
+                    "program": ngc_copy,
+                    "timeout": args.timeout,
+                    "feed_override": effective_override,
+                    "unit_mm": unit_mm,
+                    "result": result_path,
+                },
+                fh,
+            )
+
+        self_path = os.path.abspath(__file__)
+        with open(driver_sh, "w", encoding="utf-8") as fh:
+            fh.write(f"#!/bin/sh\nexec {sys.executable} {self_path} --driver --config {driver_cfg}\n")
+        os.chmod(driver_sh, 0o755)
+
+        env = os.environ.copy()
+        env.pop("DISPLAY", None)
+        proc = subprocess.run(
+            ["bash", "-c", f'source "{rip_env}" && exec "{launcher}" -r "{ini_copy}"'],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=args.timeout + 25.0,
+            check=False,
+        )
+
+        if not os.path.exists(result_path):
+            print(
+                json.dumps(
+                    {
+                        "ok": False,
+                        "returncode": proc.returncode,
+                        "stderr": proc.stderr[-1200:],
+                        "stdout": proc.stdout[-1200:],
+                    },
+                    indent=2,
+                )
+            )
+            return 1
+
+        with open(result_path, "r", encoding="utf-8") as fh:
+            payload = json.load(fh)
+        payload["linuxcnc_returncode"] = proc.returncode
+        print(json.dumps(payload, indent=2))
+        return 0 if payload.get("ok") else 1
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Run G-code inside headless LinuxCNC lathe sim.")
+    parser.add_argument("--ini", help="Path to machine .ini file (supports #INCLUDE)")
+    parser.add_argument("--ngc", help="Path to G-code program")
+    parser.add_argument("--tool-table", help="Optional tool table override")
+    parser.add_argument("--linuxcnc-dir", help="Path to LinuxCNC run-in-place or prefix dir")
+    parser.add_argument("--feed-override", type=float, default=100.0)
+    parser.add_argument("--timeout", type=float, default=60.0)
+    parser.add_argument("--driver", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--config", help=argparse.SUPPRESS)
+    args = parser.parse_args()
+
+    if args.driver:
+        return run_driver(args.config)
+    if not args.ini or not args.ngc:
+        parser.error("--ini and --ngc are required")
+    return run_outer(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

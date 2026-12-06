@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Vismach 3D model for the parametric 6-station desktop turret lathe.
+
+Clean-room original Vismach scene (MIT OR Apache-2.0).
+Features an 80 mm 3-jaw chuck with clamped bar stock extending inside the jaws
+(`-grip_length .. stock_front`) and a 6-station rotating disc turret along Z.
+"""
+
+import hal
+from vismach import (
+    Box,
+    Capture,
+    Collection,
+    Color,
+    CylinderZ,
+    HalRotate,
+    HalTranslate,
+    Hud,
+    Rotate,
+    Translate,
+    main,
+)
+
+
+def build_model():
+    comp = hal.component("desktop_turret_gui")
+    comp.newpin("x_pos", hal.Type.REAL, hal.Dir.IN)
+    comp.newpin("z_pos", hal.Type.REAL, hal.Dir.IN)
+    comp.newpin("spindle_rev", hal.Type.REAL, hal.Dir.IN)
+    comp.newpin("tool_station", hal.Type.REAL, hal.Dir.IN)
+    comp.ready()
+
+    tooltip = Capture()
+    work = Capture()
+
+    # Palette
+    enamel_dark = (0.17, 0.19, 0.22, 1.0)
+    enamel_red = (0.66, 0.14, 0.16, 1.0)
+    steel_bright = (0.78, 0.80, 0.84, 1.0)
+    jaw_steel = (0.36, 0.38, 0.42, 1.0)
+    carbide_gold = (0.88, 0.72, 0.24, 1.0)
+    stock_steel = (0.64, 0.68, 0.74, 1.0)
+    turret_anodized = (0.25, 0.29, 0.34, 1.0)
+
+    # Enclosure & slant bed base
+    base = Box(-80.0, -105.0, -165.0, 95.0, -68.0, 75.0)
+    ways = Box(-48.0, -68.0, -160.0, 52.0, -45.0, 70.0)
+    headstock = Box(-55.0, -45.0, -160.0, 55.0, 58.0, -68.0)
+    spindle_collar = CylinderZ(-68.0, 22.0, -52.0, 22.0)
+
+    fixed_frame = Collection([
+        Color(enamel_dark, [base, ways]),
+        Color(enamel_red, [headstock]),
+        Color(steel_bright, [spindle_collar]),
+    ])
+
+    # 80 mm 3-jaw chuck & clamped bar stock (-grip_length .. stock_front)
+    chuck_face_z = -24.0
+    grip_length = 20.0
+    stock_radius = 16.0
+    stock_front_z = 20.0
+
+    chuck_body = Color(steel_bright, [CylinderZ(-52.0, 40.0, chuck_face_z, 40.0)])
+
+    jaws = []
+    for idx in range(3):
+        grip_step = Box(-6.0, stock_radius, chuck_face_z - 5.0, 6.0, stock_radius + 11.0, chuck_face_z + 8.0)
+        heel = Box(-6.0, stock_radius + 9.0, chuck_face_z - 10.0, 6.0, 38.0, chuck_face_z + 2.0)
+        jaws.append(Rotate([Color(jaw_steel, [grip_step, heel])], idx * 120.0, 0.0, 0.0, 1.0))
+
+    clamped_bar = Color(
+        stock_steel,
+        [CylinderZ(chuck_face_z - grip_length, stock_radius, stock_front_z, stock_radius)],
+    )
+
+    spindle_group = HalRotate(
+        [chuck_body, Collection(jaws), clamped_bar, work],
+        comp,
+        "spindle_rev",
+        360.0,
+        0.0,
+        0.0,
+        1.0,
+    )
+
+    # Moving Z carriage, X cross-slide & 6-station indexing disc turret
+    saddle = Color(enamel_dark, [Box(-40.0, -48.0, -32.0, 88.0, -28.0, 32.0)])
+    cross_slide = Color(jaw_steel, [Box(-10.0, -28.0, -22.0, 92.0, -10.0, 22.0)])
+
+    turret_radius = 34.0
+    turret_hub = Color(turret_anodized, [CylinderZ(-18.0, turret_radius, 18.0, turret_radius)])
+    stations = []
+    for idx in range(6):
+        holder = Color(jaw_steel, [Box(-turret_radius - 18.0, -5.0, -6.0, -turret_radius + 4.0, 5.0, 6.0)])
+        tip = Color(carbide_gold, [Box(-turret_radius - 22.0, -2.0, -2.5, -turret_radius - 17.0, 2.0, 2.5)])
+        stations.append(Rotate([holder, tip], idx * 60.0, 0.0, 0.0, 1.0))
+
+    turret_disc = Translate(
+        [
+            HalRotate(
+                [turret_hub, Collection(stations)],
+                comp,
+                "tool_station",
+                -60.0,
+                0.0,
+                0.0,
+                1.0,
+            ),
+            Translate([tooltip], -turret_radius - 22.0, 0.0, 0.0),
+        ],
+        turret_radius + 22.0,
+        0.0,
+        0.0,
+    )
+
+    x_stage = HalTranslate([cross_slide, turret_disc], comp, "x_pos", 1.0, 0.0, 0.0)
+    z_stage = HalTranslate([saddle, x_stage], comp, "z_pos", 0.0, 0.0, 1.0)
+
+    model = Collection([
+        fixed_frame,
+        spindle_group,
+        z_stage,
+    ])
+
+    hud = Hud()
+    hud.show("Desktop Turret Lathe (6-station X/Z metric)")
+    hud.add_pin("X = {:.3f} mm", "desktop_turret_gui.x_pos")
+    hud.add_pin("Z = {:.3f} mm", "desktop_turret_gui.z_pos")
+    hud.add_pin("Station T{:.0f}", "desktop_turret_gui.tool_station")
+
+    return model, tooltip, work, hud
+
+
+if __name__ == "__main__":
+    model, tooltip, work, hud = build_model()
+    main(model, tooltip, work, size=160, hud=hud, lat=-22, lon=38)

@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate-configs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check Python syntax & #INCLUDE INI flattening
+        run: python3 runner/validate_configs.py
+
+  linuxcnc-uspace:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache LinuxCNC 2.10 uspace build
+        id: lcnc-cache
+        uses: actions/cache@v4
+        with:
+          path: /tmp/lcnc
+          key: lcnc-f6d2c4e-${{ runner.os }}
+      - name: Install LinuxCNC build & runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            autoconf automake build-essential git libboost-python-dev \
+            libglib2.0-dev libgtk-3-dev libreadline-dev libtirpc-dev libudev-dev \
+            libusb-1.0-0-dev meson pkg-config python3-dev tcl8.6-dev tk8.6-dev
+      - name: Build LinuxCNC 2.10 uspace
+        if: steps.lcnc-cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 https://github.com/LinuxCNC/linuxcnc.git /tmp/lcnc-src
+          cd /tmp/lcnc-src
+          git fetch --depth 1 origin f6d2c4efbe7be7a5d8fd3aef4f9cd42fc2ee022f
+          git checkout f6d2c4efbe7be7a5d8fd3aef4f9cd42fc2ee022f
+          cd src
+          ./autogen.sh
+          ./configure --with-realtime=uspace --disable-build-documentation-translation --without-libmodbus
+          make -j"$(nproc)"
+          mv /tmp/lcnc-src /tmp/lcnc
+      - name: Validate all 8 .ini configs, rs274 & live uspace runs
+        run: python3 runner/validate_configs.py --linuxcnc-dir /tmp/lcnc

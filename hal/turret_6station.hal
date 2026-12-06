@@ -1,0 +1,16 @@
+# 6-station automatic tool turret handshake & Vismach angle driver.
+# Uses LinuxCNC 2.10 `conv_sint_real` to expose active station number as float.
+# Original configuration (MIT OR Apache-2.0).
+
+loadrt conv_sint_real names=turret_station_float
+addf turret_station_float servo-thread
+
+net tool-prep-loop <= iocontrol.0.tool-prepare
+net tool-prep-loop => iocontrol.0.tool-prepared
+
+net tool-change-loop <= iocontrol.0.tool-change
+net tool-change-loop => iocontrol.0.tool-changed
+
+net tool-number-s32   <= iocontrol.0.tool-number
+net tool-number-s32   => turret_station_float.in
+net tool-station-real <= turret_station_float.out

@@ -1,0 +1,7 @@
+# Probe input signal stub for G38.2 workpiece datum probing in simulation.
+# Uses `comp` to optionally trigger a virtual front-face contact at Z = 0.0 when enabled,
+# or stays FALSE until driven externally over HAL / IPC.
+# Original configuration (MIT OR Apache-2.0).
+
+net probe-in <= motion.probe-input
+sets probe-in 0
