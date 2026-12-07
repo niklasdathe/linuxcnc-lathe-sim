@@ -25,7 +25,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /tmp/lcnc
-          key: lcnc-f6d2c4e-v2-${{ runner.os }}
+          key: lcnc-f6d2c4e-v3-${{ runner.os }}
       - name: Install LinuxCNC build & runtime dependencies
         run: |
           sudo apt-get update
@@ -41,8 +41,9 @@ jobs:
       - name: Build LinuxCNC 2.10 uspace
         if: steps.lcnc-cache.outputs.cache-hit != 'true'
         run: |
-          git init /tmp/lcnc-src
-          cd /tmp/lcnc-src
+          rm -rf /tmp/lcnc
+          git init /tmp/lcnc
+          cd /tmp/lcnc
           git fetch --depth 1 https://github.com/LinuxCNC/linuxcnc.git f6d2c4efbe7be7a5d8fd3aef4f9cd42fc2ee022f
           git checkout FETCH_HEAD
           cd src
@@ -51,6 +52,5 @@ jobs:
             --with-realtime=uspace --disable-gtk --disable-gui --without-libusb-1.0 \
             --disable-check-runtime-deps --disable-build-documentation
           make -j"$(nproc)"
-          mv /tmp/lcnc-src /tmp/lcnc
       - name: Validate all 8 .ini configs, rs274 & live uspace runs
-        run: python3 runner/validate_configs.py --linuxcnc-dir /tmp/lcnc
+        run: LD_LIBRARY_PATH="/tmp/lcnc/lib:${LD_LIBRARY_PATH:-}" python3 runner/validate_configs.py --linuxcnc-dir /tmp/lcnc
