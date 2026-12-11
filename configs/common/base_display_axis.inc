@@ -11,6 +11,7 @@ MAX_SPINDLE_OVERRIDE = 1.2
 MIN_SPINDLE_OVERRIDE = 0.5
 PROGRAM_PREFIX = ../../nc_files
 INTRO_TIME = 0
+OPEN_FILE = ../../nc_files/01_facing_and_od_turn.ngc
 
 [FILTER]
 PROGRAM_EXTENSION = .ngc G-code Lathe Program

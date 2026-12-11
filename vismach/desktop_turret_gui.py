@@ -6,6 +6,8 @@ Features an 80 mm 3-jaw chuck with clamped bar stock extending inside the jaws
 (`-grip_length .. stock_front`) and a 6-station rotating disc turret along Z.
 """
 
+import os
+
 import hal
 from vismach import (
     Box,
@@ -128,9 +130,21 @@ def build_model():
     hud.add_pin("Z = {:.3f} mm", "desktop_turret_gui.z_pos")
     hud.add_pin("Station T{:.0f}", "desktop_turret_gui.tool_station")
 
+    # Lay the spindle (model Z) along the screen's horizontal axis, chuck on the left.
+    model = Rotate([model], 90.0, 0.0, 1.0, 0.0)
+
     return model, tooltip, work, hud
 
 
 if __name__ == "__main__":
     model, tooltip, work, hud = build_model()
-    main(model, tooltip, work, size=160, hud=hud, lat=-22, lon=38)
+    # Default camera; override per run with VISMACH_SIZE / VISMACH_LAT / VISMACH_LON.
+    main(
+        model,
+        tooltip,
+        work,
+        size=float(os.environ.get("VISMACH_SIZE", 300)),
+        hud=hud,
+        lat=float(os.environ.get("VISMACH_LAT", 30)),
+        lon=float(os.environ.get("VISMACH_LON", -25)),
+    )

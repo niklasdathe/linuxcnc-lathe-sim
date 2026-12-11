@@ -1,5 +1,5 @@
 # Launch Vismach 3D 6-station desktop turret lathe model after GUI startup.
-loadusr -W python3 ../../vismach/desktop_turret_gui.py
+loadusr -Wn desktop_turret_gui python3 ../../vismach/desktop_turret_gui.py
 
 net j0-pos            => desktop_turret_gui.x_pos
 net j1-pos            => desktop_turret_gui.z_pos
