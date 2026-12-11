@@ -28,7 +28,7 @@ import sys
 import tempfile
 import time
 
-from run_headless import launch_env, stage_headless_ini
+from run_headless import launch_env, lcnc_python, stage_headless_ini
 
 
 def run_outer(args: argparse.Namespace) -> int:
@@ -130,7 +130,7 @@ def run_outer(args: argparse.Namespace) -> int:
         self_path = os.path.abspath(__file__)
         with open(driver_sh, "w", encoding="utf-8") as fh:
             fh.write(
-                f"#!/bin/sh\nexec {sys.executable} {self_path} --driver --config {driver_cfg} \"$@\"\n"
+                f"#!/bin/sh\nexec {lcnc_python(lcnc)} {self_path} --driver --config {driver_cfg} \"$@\"\n"
             )
         os.chmod(driver_sh, 0o755)
 
