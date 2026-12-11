@@ -1,0 +1,39 @@
+# Servo-rate run trace (closed-loop verification, phase C0).
+# Original configuration (MIT OR Apache-2.0).
+#
+# LinuxCNC's own `sampler` realtime component copies one row per servo period
+# ([EMCMOT]SERVO_PERIOD, 1 ms in base_traj.inc) into a FIFO; the `halsampler` user
+# program writes the FIFO to [TRACE]FILE, one line per sample, prefixed with the
+# sampler's sample number (`-t`) so dropped samples show up as gaps.
+# Reference: LinuxCNC HAL manual, "sampler" and "halsampler" (man 9 sampler, man 1 halsampler).
+#
+# Columns (after the sample number), in this order:
+#   0 x_mm         f  joint.0.pos-fb       machine X (radius, ISO 841), mm
+#   1 z_mm         f  joint.1.pos-fb       machine Z, mm
+#   2 spindle_revs f  spindle.0.revs       spindle encoder position, revolutions
+#   3 spindle_rpm  f  spindle.0.speed-out  commanded spindle speed, rpm (signed)
+#   4 vel_mm_s     f  motion.current-vel   trajectory speed, mm/s
+#   5 tool         s  iocontrol.0.tool-number  tool in the toolpost (0 = none)
+#   6 line         s  motion.program-line  program line being executed (1-based, 0 = none)
+#   7 motion_type  s  motion.motion-type   1 traverse, 2 feed, 3 arc, 4 tool change, 5 probe
+#   8 in_position  b  motion.in-position   trajectory planner idle (exact stop reached)
+#
+# run_sim.py appends this file to [HAL] only with --trace and sets [TRACE]FILE and
+# [TRACE]DEPTH. The sampler starts disabled; the driver enables it on AUTO_RUN and
+# disables it when the program is done, so the trace covers exactly the program.
+
+loadrt sampler depth=[TRACE]DEPTH cfg=fffffsssb
+addf sampler.0 servo-thread
+setp sampler.0.enable 0
+
+net trace-x     <= joint.0.pos-fb     => sampler.0.pin.0
+net trace-z     <= joint.1.pos-fb     => sampler.0.pin.1
+net spindle-revs                      => sampler.0.pin.2
+net spindle-cmd-rpm                   => sampler.0.pin.3
+net trace-vel   <= motion.current-vel => sampler.0.pin.4
+net tool-number-s32                   => sampler.0.pin.5
+net trace-line  <= motion.program-line => sampler.0.pin.6
+net trace-mtype <= motion.motion-type => sampler.0.pin.7
+net trace-inpos <= motion.in-position => sampler.0.pin.8
+
+loadusr halsampler -c 0 -t [TRACE]FILE

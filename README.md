@@ -53,6 +53,7 @@ Each machine provides 4 composable `.ini` targets built with LinuxCNC `#INCLUDE`
 | `manual_toolchange.hal` | Non-blocking QCTP handshake & `conv_sint_real` station float for Vismach |
 | `turret_6station.hal` | 6-station turret handshake & `conv_sint_real` station float |
 | `probe_sim.hal` | `motion.probe-input` signal hook for `G38.2` datum probing |
+| `trace.hal` | Servo-rate run trace (`sampler` + `halsampler`): X, Z, spindle revs, commanded rpm, speed, tool, program line, motion type, in-position; loaded by `run_sim.py --trace` only |
 
 ## Quick Start
 
@@ -86,6 +87,29 @@ peak_vel_mm_s, probe_tripped, probed_position_mm, linuxcnc_returncode` (X is mac
 Both runners flatten `#INCLUDE`s with `run_headless.stage_headless_ini`, which also swaps the
 display for the driver and (for `--probe-*`) replaces `hal/probe_sim.hal`. Use them from IntuiCAM
 by pointing its tests at `runner/run_sim.py` / `runner/read_ini.py` and `machines.json`.
+
+### Run traces (`--trace`)
+
+`run_sim.py --trace run.csv` records the program at the servo rate (`[EMCMOT]SERVO_PERIOD`,
+1 ms) with LinuxCNC's own `sampler`/`halsampler` (`hal/trace.hal`). The sampler is enabled
+only while the program runs. The CSV columns are `sample, t_s, x_mm, z_mm, spindle_revs,
+spindle_deg, spindle_rpm, vel_mm_s, tool, line, motion_type, in_position` (machine
+coordinates, X radius; `line` is `motion.program-line`; `t_s` is machine time). The JSON gains
+`trace_path, trace_rows, trace_dropped, trace_overruns, servo_period_s`. Feed override shortens
+wall time without thinning the trace.
+
+```sh
+# canonical path of the same program from LinuxCNC's own interpreter, then the comparison
+python3 runner/trace_check.py --canon prog.canon --trace run.csv     # JSON: deviations, corner misses
+python3 runner/trace_plot.py  --canon prog.canon --trace run.csv --out run.png   # needs matplotlib
+```
+
+`trace_check.run_rs274()` writes `prog.canon` (it numbers the program's lines with N words so the
+canon names its program line). `trace_check.py` reports the largest distance of any sample from
+the canonical path, per move kind, and how far the trace misses each corner of the path.
+Measured on the sample programs at 100 % feed: without a `G64 P` tolerance LinuxCNC's blending
+cuts 90° corners by about 25 µm; with `G64 P0.001` every sample stays within 2 µm
+(`tests/test_trace.py`).
 
 ### Interactive GUI (AXIS + Vismach)
 
@@ -121,6 +145,7 @@ standard, a closed form, the LinuxCNC documentation, or a known implementation).
 | `test_threading.py` | G33: dZ/drev = pitch within 1 % and total revs = travel/pitch; G76: pass count from the documented depth law `J*n^(1/R)` (+H spring passes), pitch within 2 % | LinuxCNC G33/G76 docs, ISO 68-1/261 |
 | `test_probe.py` | G38.2 contact: #5070=1, #5061/#5063 = trip point in work coordinates (runner HAL probe and repo `probe_sim.hal`); G7 radial result; G38.2 miss = error, G38.3 miss = no error and #5070=0, already tripped = error | LinuxCNC G38.x docs |
 | `test_runner_contract.py` | `run_sim.py`/`read_ini.py` JSON keys IntuiCAM deserialises, soft-limit flag, `run_headless.py` still works | IntuiCAM `linuxcnc_sim.rs` structs |
+| `test_trace.py` | trace format and gap counting; canonical arcs, corners and tool offsets against closed forms; recorded traces replayed against recorded rs274 canon (no LinuxCNC needed); live: rs274 output equals the recorded canon, every sample of the six programs with `G64 P0.001` within 2 µm of the canonical path and every corner passed within 2 µm, no dropped samples, rows = machine time; plain `G64` corner rounding is a strict xfail (known issue) | rs274 canonical path (NIST IR 6556 canonical functions), LinuxCNC `G64 P` docs, closed forms |
 | `test_intuicam_programs.py` | three IntuiCAM-posted programs (`nc_files/intuicam/`) run clean, no soft-limit error, tool order = program `T` words, X/Z envelope within stock/part bounds | IntuiCAM output; bounds in `nc_files/intuicam/SOURCE.md` |
 
 ## License
