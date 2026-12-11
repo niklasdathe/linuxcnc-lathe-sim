@@ -2,6 +2,11 @@
 
 Standalone, permissive (`MIT OR Apache-2.0`) virtual LinuxCNC 2.10 (`uspace`) CNC lathe simulation repository. Designed for headless CI verification, GUI/IPC integration testing (such as [IntuiCAM](https://github.com/niklasdathe/IntuiCAM) and `IntuiGUI`), and desktop visualization across **AXIS**, **QtDragon**, **Gmoccapy**, and **Vismach 3D**.
 
+![ModuLathe v2 in AXIS (left) and Vismach (right) after running nc_files/01_facing_and_od_turn.ngc](docs/images/modulathe-v2-axis-vismach.png)
+
+*`configs/modulathe_v2/modulathe_v2_axis.ini` under Xvfb, LinuxCNC 2.10 `uspace` at the pinned commit, after
+`nc_files/01_facing_and_od_turn.ngc` ran to the end (default camera, STL model, tool trace in red).*
+
 ## Machine Profiles
 
 `machines.json` is the machine index: it maps the IntuiCAM `MachineProfile` ids to the
