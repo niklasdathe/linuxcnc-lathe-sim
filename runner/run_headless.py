@@ -35,6 +35,48 @@ def launch_env() -> dict[str, str]:
     return env
 
 
+def lcnc_python(lcnc_dir: str) -> str:
+    """The Python interpreter a LinuxCNC build was compiled against.
+
+    `lib/python/_hal.so` and `linuxcnc.so` are built for one CPython ABI (the `PYTHON`
+    variable in the build's `src/Makefile.inc`). The headless driver imports them, so it
+    must run under that interpreter, not whatever `python3` is first on `PATH`. Falls
+    back to the current interpreter for installed (packaged) LinuxCNC trees, then checks
+    once that `linuxcnc` imports, so a mismatch fails with one clear message instead of
+    an `ImportError` inside the launcher log (linuxcnc-lathe-sim#5).
+    """
+    python = sys.executable
+    makefile_inc = os.path.join(lcnc_dir, "src", "Makefile.inc")
+    if os.path.exists(makefile_inc):
+        with open(makefile_inc, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                key, sep, value = line.partition("=")
+                if sep and key.strip() == "PYTHON" and value.strip():
+                    python = value.strip()
+                    break
+    env = os.environ.copy()
+    env["PYTHONPATH"] = os.pathsep.join(
+        p for p in (os.path.join(lcnc_dir, "lib", "python"), env.get("PYTHONPATH")) if p
+    )
+    env["LD_LIBRARY_PATH"] = os.pathsep.join(
+        p for p in (os.path.join(lcnc_dir, "lib"), env.get("LD_LIBRARY_PATH")) if p
+    )
+    probe = subprocess.run(
+        [python, "-c", "import sys, linuxcnc, hal; print(sys.version.split()[0])"],
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    if probe.returncode != 0:
+        detail = (probe.stderr.strip().splitlines() or ["(no output)"])[-1]
+        raise RuntimeError(
+            f"LinuxCNC's Python modules in {lcnc_dir}/lib/python do not import under {python} "
+            f"(Python {sys.version.split()[0]} runs this script). Run the sim with the Python "
+            f"LinuxCNC was built against (PYTHON in {makefile_inc}). Import error: {detail}"
+        )
+    return python
+
+
 def strip_comment(line: str) -> str:
     for idx, ch in enumerate(line):
         if ch in ("#", ";"):
@@ -379,7 +421,7 @@ def run_outer(args: argparse.Namespace) -> int:
 
         self_path = os.path.abspath(__file__)
         with open(driver_sh, "w", encoding="utf-8") as fh:
-            fh.write(f"#!/bin/sh\nexec {sys.executable} {self_path} --driver --config {driver_cfg}\n")
+            fh.write(f"#!/bin/sh\nexec {lcnc_python(lcnc)} {self_path} --driver --config {driver_cfg}\n")
         os.chmod(driver_sh, 0o755)
 
         env = launch_env()
