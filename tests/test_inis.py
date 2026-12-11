@@ -1,0 +1,117 @@
+"""Static and inivar checks of every machine config (no motion)."""
+
+from __future__ import annotations
+
+import glob
+import json
+import os
+import re
+import subprocess
+
+import pytest
+
+from conftest import MACHINES, REPO
+from helpers import read_inc_values
+from run_headless import flatten_ini_lines, stage_headless_ini, strip_comment
+
+ALL_INIS = sorted(glob.glob(os.path.join(REPO, "configs", "*", "*.ini")))
+KEYS = [
+    ("AXIS_X", "MIN_LIMIT"), ("AXIS_X", "MAX_LIMIT"), ("AXIS_X", "MAX_VELOCITY"), ("AXIS_X", "MAX_ACCELERATION"),
+    ("AXIS_Z", "MIN_LIMIT"), ("AXIS_Z", "MAX_LIMIT"), ("AXIS_Z", "MAX_VELOCITY"), ("AXIS_Z", "MAX_ACCELERATION"),
+    ("JOINT_0", "MIN_LIMIT"), ("JOINT_0", "MAX_LIMIT"), ("JOINT_1", "MIN_LIMIT"), ("JOINT_1", "MAX_LIMIT"),
+    ("TRAJ", "MAX_LINEAR_VELOCITY"), ("TRAJ", "MAX_LINEAR_ACCELERATION"), ("SPINDLE_0", "MAX_FORWARD_VELOCITY"),
+]
+
+# Values of the IntuiCAM MachineProfile sim inis (IntuiCAM sim/linuxcnc/<id>.ini,  
+# `generate_sim_ini` output, IntuiCAM @ 37b5583), the limits/feeds/spindle every profile must keep.
+# (AXIS_X min,max / AXIS_Z min,max / max vel / max accel / traj vel / rpm)
+INTUICAM_PROFILE = {
+    "bench-linuxcnc": (-5.0, 100.0, -300.0, 30.0, 50.0, 500.0, 50.0, 2500.0),
+    "modulathe-v2": (-5.0, 131.0, -385.0, 15.0, 50.0, 500.0, 50.0, 2000.0),
+    "haas-desktop-lathe": (-5.0, 63.58, -54.85, 15.0, 41.666667, 500.0, 41.666667, 3000.0),
+    "generic-fanuc": (-5.0, 160.0, -500.0, 30.0, 333.333333, 500.0, 333.333333, 4000.0),
+}
+
+
+def _flat(ini: str) -> dict[tuple[str, str], list[str]]:
+    d: dict[tuple[str, str], list[str]] = {}
+    sec = None
+    for _, raw in flatten_ini_lines(ini):
+        c = strip_comment(raw).strip()
+        if not c:
+            continue
+        if c.startswith("["):
+            sec = c[1 : c.index("]")]
+        elif "=" in c and sec:
+            k, v = c.split("=", 1)
+            d.setdefault((sec, k.strip()), []).append(v.strip())
+    return d
+
+
+def test_machines_json_is_complete():
+    # Reference: this repo's layout contract (README); IntuiCAM MachineProfile ids.
+    assert set(MACHINES) == set(INTUICAM_PROFILE)
+    for mid, m in MACHINES.items():
+        for rel in [m["ini"], m["tool_table"], *m["guis"].values()]:
+            assert os.path.exists(os.path.join(REPO, rel)), (mid, rel)
+        d = os.path.join(REPO, m["config_dir"])
+        assert len(glob.glob(os.path.join(d, "*.ini"))) == 4
+        assert os.path.exists(os.path.join(d, "machine.inc"))
+
+
+def test_sixteen_inis_and_includes_resolve():
+    assert len(ALL_INIS) == 16
+    for ini in ALL_INIS:
+        text = open(ini, encoding="utf-8").read()
+        for m in re.finditer(r"^#INCLUDE\s+(\S+)", text, re.M):
+            assert os.path.exists(os.path.join(os.path.dirname(ini), m.group(1))), (ini, m.group(1))
+
+
+@pytest.mark.parametrize("mid", list(INTUICAM_PROFILE))
+def test_profile_matches_intuicam_values(mid):
+    # Reference: IntuiCAM's generated profile inis (known working sibling implementation):
+    # every travel/velocity/acceleration/spindle value must be identical key by key.
+    xmin, xmax, zmin, zmax, vel, acc, tvel, rpm = INTUICAM_PROFILE[mid]
+    f = _flat(os.path.join(REPO, MACHINES[mid]["ini"]))
+    one = lambda s, k: float(f[(s, k)][-1])  # noqa: E731
+    for ax, lo, hi in (("AXIS_X", xmin, xmax), ("AXIS_Z", zmin, zmax)):
+        assert one(ax, "MIN_LIMIT") == pytest.approx(lo)
+        assert one(ax, "MAX_LIMIT") == pytest.approx(hi)
+        assert one(ax, "MAX_VELOCITY") == pytest.approx(vel)
+        assert one(ax, "MAX_ACCELERATION") == pytest.approx(acc)
+    for j, lo, hi in (("JOINT_0", xmin, xmax), ("JOINT_1", zmin, zmax)):
+        assert one(j, "MIN_LIMIT") == pytest.approx(lo)
+        assert one(j, "MAX_LIMIT") == pytest.approx(hi)
+    assert one("TRAJ", "MAX_LINEAR_VELOCITY") == pytest.approx(tvel)
+    assert one("TRAJ", "MAX_LINEAR_ACCELERATION") == pytest.approx(acc)
+    assert one("SPINDLE_0", "MAX_FORWARD_VELOCITY") == pytest.approx(rpm)
+    assert one("DISPLAY", "MAX_SPINDLE_0_SPEED") == pytest.approx(rpm)
+    assert f[("TRAJ", "LINEAR_UNITS")] == ["mm"] and f[("TRAJ", "COORDINATES")] == ["X Z"]
+    assert f[("KINS", "JOINTS")] == ["2"]
+
+
+def test_headless_inis_have_no_tool_change_park_move():
+    # Regression: M6 in LinuxCNC moves to [EMCIO] TOOL_CHANGE_POSITION when set; IntuiCAM
+    # profiles carry none, so headless inis must not either (GUI inis may).
+    for mid, m in MACHINES.items():
+        assert ("EMCIO", "TOOL_CHANGE_POSITION") not in _flat(os.path.join(REPO, m["ini"])), mid
+
+
+@pytest.mark.parametrize("ini", ALL_INIS, ids=[os.path.relpath(p, REPO) for p in ALL_INIS])
+def test_ini_expands_and_inivar_matches_machine_inc(ini, lcnc, tmp_path):
+    # Reference: LinuxCNC INI documentation ([AXIS_n]/[JOINT_n]/[TRAJ]/[SPINDLE_0] keys,
+    # `#INCLUDE`), read back through LinuxCNC's own `bin/inivar`. Expected values come from
+    # the machine.inc next to the ini, parsed independently of the runner.
+    expected = read_inc_values(os.path.join(os.path.dirname(ini), "machine.inc"))
+    inivar = os.path.join(lcnc, "bin", "inivar")
+    env = dict(os.environ, LD_LIBRARY_PATH=os.path.join(lcnc, "lib") + ":" + os.environ.get("LD_LIBRARY_PATH", ""))
+    staged = str(tmp_path / "staged.ini")
+    stage_headless_ini(ini, staged, display_cmd="dummy", param_file="/tmp/sim.var", tool_table="/tmp/tool.tbl")
+    for target in (ini, staged):  # raw #INCLUDE ini and the flattened staged copy
+        for sec, key in KEYS:
+            got = subprocess.run([inivar, "-ini", target, "-sec", sec, "-var", key],
+                                 capture_output=True, text=True, env=env, check=True).stdout.strip()
+            assert float(got) == pytest.approx(float(expected[(sec, key)])), (target, sec, key, got)
+        machine = subprocess.run([inivar, "-ini", target, "-sec", "EMC", "-var", "MACHINE"],
+                                 capture_output=True, text=True, env=env, check=True).stdout.strip()
+        assert machine == expected[("EMC", "MACHINE")]

@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "description": "Maps IntuiCAM MachineProfile ids to this repo's LinuxCNC simulation configs. Paths are relative to the repo root. `ini` is the headless (CI/runner) ini; every ini is #INCLUDE-composed.",
+  "machines": {
+    "bench-linuxcnc": {
+      "name": "Bench CNC lathe (LinuxCNC)",
+      "config_dir": "configs/bench_linuxcnc",
+      "ini": "configs/bench_linuxcnc/bench_linuxcnc_headless.ini",
+      "guis": {
+        "axis": "configs/bench_linuxcnc/bench_linuxcnc_axis.ini",
+        "qtdragon": "configs/bench_linuxcnc/bench_linuxcnc_qtdragon.ini",
+        "gmoccapy": "configs/bench_linuxcnc/bench_linuxcnc_gmoccapy.ini"
+      },
+      "tool_table": "configs/bench_linuxcnc/tool.tbl",
+      "toolchange": "manual-qctp",
+      "vismach": false
+    },
+    "modulathe-v2": {
+      "name": "ModuLathe v2",
+      "config_dir": "configs/modulathe_v2",
+      "ini": "configs/modulathe_v2/modulathe_v2_headless.ini",
+      "guis": {
+        "axis": "configs/modulathe_v2/modulathe_v2_axis.ini",
+        "qtdragon": "configs/modulathe_v2/modulathe_v2_qtdragon.ini",
+        "gmoccapy": "configs/modulathe_v2/modulathe_v2_gmoccapy.ini"
+      },
+      "tool_table": "configs/modulathe_v2/tool.tbl",
+      "toolchange": "manual-qctp",
+      "vismach": true
+    },
+    "haas-desktop-lathe": {
+      "name": "Desktop Turret Lathe (6-station)",
+      "config_dir": "configs/desktop_turret",
+      "ini": "configs/desktop_turret/desktop_turret_headless.ini",
+      "guis": {
+        "axis": "configs/desktop_turret/desktop_turret_axis.ini",
+        "qtdragon": "configs/desktop_turret/desktop_turret_qtdragon.ini",
+        "gmoccapy": "configs/desktop_turret/desktop_turret_gmoccapy.ini"
+      },
+      "tool_table": "configs/desktop_turret/tool.tbl",
+      "toolchange": "turret-6station",
+      "vismach": true
+    },
+    "generic-fanuc": {
+      "name": "Generic 2-axis CNC lathe (Fanuc-style)",
+      "config_dir": "configs/generic_fanuc",
+      "ini": "configs/generic_fanuc/generic_fanuc_headless.ini",
+      "guis": {
+        "axis": "configs/generic_fanuc/generic_fanuc_axis.ini",
+        "qtdragon": "configs/generic_fanuc/generic_fanuc_qtdragon.ini",
+        "gmoccapy": "configs/generic_fanuc/generic_fanuc_gmoccapy.ini"
+      },
+      "tool_table": "configs/generic_fanuc/tool.tbl",
+      "toolchange": "manual-qctp",
+      "vismach": false
+    }
+  }
+}

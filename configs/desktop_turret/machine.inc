@@ -18,9 +18,6 @@ MAX_LINEAR_VELOCITY = 41.666667
 DEFAULT_LINEAR_ACCELERATION = 500.000
 MAX_LINEAR_ACCELERATION = 500.000
 
-[EMCIO]
-TOOL_CHANGE_POSITION = 50 0 10
-
 [SPINDLE_0]
 MAX_FORWARD_VELOCITY = 3000.000
 
@@ -63,3 +60,10 @@ HOME_OFFSET = 0.0
 HOME_SEARCH_VEL = 0.0
 HOME_LATCH_VEL = 0.0
 HOME_SEQUENCE = 0
+
+# Simulated spindle dynamics (read by hal/sim_spindle_encoder.hal).
+# Unverified: an assumed inertia ramp of 1500 rpm/s plus a first-order lag, not taken
+# from a datasheet; it exists to exercise at-speed waits and G96 lag in the GUI sims.
+[SPINDLE_SIM]
+RAMP_RPM_PER_S = 1500.0
+FILTER_GAIN = 0.15
