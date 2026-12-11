@@ -9,11 +9,15 @@ accepts the `#INCLUDE`-composed inis of this repo (flattened by
 
 CLI and JSON output are the contract IntuiCAM's `linuxcnc_sim.rs` relies on:
   --linuxcnc-dir --ini --ngc [--tool-table] [--g54-x] [--g54-z] [--feed-override]
-  [--timeout] [--probe-z-le | --probe-x-le | --probe-always] [--result]
+  [--timeout] [--probe-z-le | --probe-x-le | --probe-always] [--result] [--trace]
   -> one JSON object on stdout (ok, timed_out, soft_limit_error, errors, messages,
   m00_pauses, tools_seen, g54_offset_mm, observed_{x,z}_{min,max}_mm,
   motion_elapsed_s, program_elapsed_s, peak_vel_mm_s, probe_tripped,
   probed_position_mm, linuxcnc_returncode).
+
+With `--trace out.csv` the run is recorded at the servo rate by `hal/trace.hal`
+(LinuxCNC `sampler` + `halsampler`) and the JSON gains `trace_path`, `trace_rows`,
+`trace_dropped`, `trace_overruns` and `servo_period_s` (see `run_trace.py` for the columns).
 """
 
 from __future__ import annotations
@@ -29,6 +33,10 @@ import tempfile
 import time
 
 from run_headless import launch_env, lcnc_python, stage_headless_ini
+from run_trace import TRACE_DEPTH, convert_raw_trace, servo_period_s
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TRACE_HAL = os.path.join(REPO_ROOT, "hal", "trace.hal")
 
 
 def run_outer(args: argparse.Namespace) -> int:
@@ -73,6 +81,8 @@ def run_outer(args: argparse.Namespace) -> int:
             or args.probe_always is not None
         )
         probe_hal = os.path.join(tmp, "probe_sim.hal") if wants_probe else None
+        raw_trace = os.path.join(tmp, "trace.raw") if args.trace else None
+        extra_hal = [h for h in (probe_hal, TRACE_HAL if args.trace else None) if h]
 
         # The repo's own probe_sim.hal drives motion.probe-input; replace it with the
         # per-run probe HAL (two drivers on one pin would be a HAL error).
@@ -82,9 +92,14 @@ def run_outer(args: argparse.Namespace) -> int:
             display_cmd=driver_sh,
             param_file=var_path,
             tool_table=tbl_copy,
-            extra_halfiles=[probe_hal] if probe_hal else None,
+            extra_halfiles=extra_hal or None,
             drop_halfiles=("probe_sim.hal",) if probe_hal else (),
         )
+
+        if raw_trace:
+            # [TRACE] is read by hal/trace.hal through halcmd's ini substitution.
+            with open(ini_copy, "a", encoding="utf-8") as fh:
+                fh.write(f"\n[TRACE]\nFILE = {raw_trace}\nDEPTH = {TRACE_DEPTH}\n")
 
         if probe_hal:
             hal_lines: list[str] = []
@@ -123,6 +138,7 @@ def run_outer(args: argparse.Namespace) -> int:
                     "timeout": args.timeout,
                     "unit_mm": unit_mm,
                     "result": result_path,
+                    "trace": bool(raw_trace),
                 },
                 fh,
             )
@@ -186,6 +202,15 @@ def run_outer(args: argparse.Namespace) -> int:
                 "linuxcnc_returncode": lcnc_rc,
             }
 
+        if raw_trace:
+            period = servo_period_s(ini_copy)
+            info = convert_raw_trace(raw_trace, os.path.abspath(args.trace), unit_mm, period)
+            payload["trace_path"] = os.path.abspath(args.trace)
+            payload["trace_rows"] = info["rows"]
+            payload["trace_dropped"] = info["dropped"]
+            payload["trace_overruns"] = max(info["overrun_lines"], int(payload.get("trace_overruns") or 0))
+            payload["servo_period_s"] = period
+
         if args.result:
             with open(args.result, "w", encoding="utf-8") as fh:
                 json.dump(payload, fh, indent=2)
@@ -238,6 +263,8 @@ def run_driver(cfg_path: str) -> int:
     timeout = float(cfg["timeout"])
     unit_mm = float(cfg.get("unit_mm", 1.0))
     result_path = cfg["result"]
+    want_trace = bool(cfg.get("trace"))
+    trace_overruns: int | None = None
 
     errors: list[str] = []
     messages: list[str] = []
@@ -355,6 +382,8 @@ def run_driver(cfg_path: str) -> int:
             drain_errors(e, errors, linuxcnc, messages)
 
         if not errors:
+            if want_trace:
+                set_trace_enable(True)
             c.auto(linuxcnc.AUTO_RUN, 0)
             saw_active = False
             was_paused = False
@@ -402,6 +431,12 @@ def run_driver(cfg_path: str) -> int:
     except Exception as exc:  # noqa: BLE001
         errors.append(f"driver exception: {exc}")
 
+    if want_trace:
+        try:
+            trace_overruns = stop_trace()
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"trace: {exc}")
+
     try:
         s.poll()
     except linuxcnc.error:
@@ -438,8 +473,29 @@ def run_driver(cfg_path: str) -> int:
         peak_vel_mm_s=peak_vel_mm_s if motion_start_t is not None else None,
         probe_tripped=probe_tripped,
         probed_position_mm=probed_position_mm,
+        trace_overruns=trace_overruns,
     )
     return 0
+
+
+def set_trace_enable(on: bool) -> None:
+    import hal  # noqa: PLC0415  (LinuxCNC's HAL Python module)
+
+    hal.set_p("sampler.0.enable", "1" if on else "0")
+
+
+def stop_trace(drain_timeout_s: float = 5.0) -> int:
+    """Disable the sampler, wait until halsampler has emptied the FIFO, return overruns."""
+    import hal  # noqa: PLC0415
+
+    set_trace_enable(False)
+    deadline = time.monotonic() + drain_timeout_s
+    while time.monotonic() < deadline:
+        if int(hal.get_value("sampler.0.curr-depth")) == 0:
+            break
+        time.sleep(0.01)
+    time.sleep(0.1)  # let halsampler flush its last line to the file
+    return int(hal.get_value("sampler.0.overruns"))
 
 
 def write_result(
@@ -458,6 +514,7 @@ def write_result(
     peak_vel_mm_s: float | None = None,
     probe_tripped: bool = False,
     probed_position_mm: list[float] | None = None,
+    trace_overruns: int | None = None,
 ) -> None:
     payload = {
         "ok": ok,
@@ -478,6 +535,8 @@ def write_result(
         "probe_tripped": probe_tripped,
         "probed_position_mm": probed_position_mm,
     }
+    if trace_overruns is not None:
+        payload["trace_overruns"] = trace_overruns
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(payload, fh, indent=2)
 
@@ -498,6 +557,7 @@ def main() -> int:
     ap.add_argument("--probe-x-le", type=float, default=None)
     ap.add_argument("--probe-always", type=int, default=None)
     ap.add_argument("--result")
+    ap.add_argument("--trace", help="record the run at the servo rate into this CSV file")
     args, _unknown = ap.parse_known_args()
 
     if args.driver:
