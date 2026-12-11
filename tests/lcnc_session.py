@@ -20,7 +20,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "runner"))
 
-from run_headless import launch_env, stage_headless_ini  # noqa: E402
+from run_headless import launch_env, lcnc_python, stage_headless_ini  # noqa: E402
 
 
 def run_session(
@@ -76,7 +76,7 @@ def run_session(
                 fh,
             )
         with open(driver_sh, "w", encoding="utf-8") as fh:
-            fh.write(f"#!/bin/sh\nexec {sys.executable} {os.path.abspath(__file__)} --driver {cfg_path}\n")
+            fh.write(f"#!/bin/sh\nexec {lcnc_python(lcnc_dir)} {os.path.abspath(__file__)} --driver {cfg_path}\n")
         os.chmod(driver_sh, 0o755)
         proc = subprocess.run(
             ["bash", "-c", f'source "{rip_env}" && exec "{launcher}" -r "{ini_copy}"'],
