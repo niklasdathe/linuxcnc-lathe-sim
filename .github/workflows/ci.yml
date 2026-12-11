@@ -15,6 +15,10 @@ jobs:
           python-version: "3.12"
       - name: Check Python syntax & #INCLUDE INI flattening
         run: python3 runner/validate_configs.py
+      - name: Static tests and recorded-trace replay (no LinuxCNC; live tests skip)
+        run: |
+          python3 -m pip install --quiet pytest
+          python3 -m pytest tests -q -ra
 
   linuxcnc-uspace:
     runs-on: ubuntu-24.04

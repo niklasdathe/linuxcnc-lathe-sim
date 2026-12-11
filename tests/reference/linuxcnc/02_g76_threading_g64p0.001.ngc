@@ -1,0 +1,20 @@
+;Spindle-synchronized metric G76 external M16x1.5 threading demo
+;Tests sim_spindle index pulse & revs feedback on both virtual lathes
+G64 P0.001
+G21 G18 G40 G49 G80 G90 G07 G94 G54
+T4 M6 G43
+G97 S1200 M3
+M8
+
+;Move to threading drive line
+G00 X22.0 Z5.0
+G00 X18.0 Z3.0
+
+;M16 x 1.5 external thread (P1.5 pitch, Z-18 mm, minor depth K=0.92 mm, I=-2.0 drive offset)
+G76 P1.5 Z-18.0 I-2.0 J0.32 R1.5 K0.92 Q29.5 H1
+
+;Safe retract
+G00 X30.0 Z10.0
+M9
+M5
+M2
