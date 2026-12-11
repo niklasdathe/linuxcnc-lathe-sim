@@ -1,5 +1,5 @@
 # Launch Vismach 3D ModuLathe v2 model after GUI startup.
-loadusr -W python3 ../../vismach/modulathe_v2_gui.py
+loadusr -Wn modulathe_v2_gui python3 ../../vismach/modulathe_v2_gui.py
 
 net j0-pos            => modulathe_v2_gui.x_pos
 net j1-pos            => modulathe_v2_gui.z_pos

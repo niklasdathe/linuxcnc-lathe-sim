@@ -4,18 +4,36 @@ Standalone, permissive (`MIT OR Apache-2.0`) virtual LinuxCNC 2.10 (`uspace`) CN
 
 ## Machine Profiles
 
-1. **ModuLathe v2 (`configs/modulathe_v2/`)**
-   - Metric 2-axis (`X Z`, `G21 G18 G7`) bench lathe with a manual quick-change toolpost (QCTP), 2000 rpm spindle, `X ∈ [-5, 131] mm`, `Z ∈ [-385, 15] mm`.
-   - Kinematic bounds follow Maxim Kachurovskiy's open-hardware ModuLathe v2 spec (MIT); Vismach 3D model renders the 3-jaw chuck with clamped bar stock inside the jaws.
-2. **6-Station Desktop Turret Lathe (`configs/desktop_turret/`)**
-   - Compact parametric 6-station indexing disc turret lathe, 3000 rpm spindle, `X ∈ [-5, 63.58] mm`, `Z ∈ [-54.85, 15] mm`.
-   - Uses `conv_sint_real` in `hal/turret_6station.hal` to drive the 6-station rotating Vismach 3D turret head (`-60° × station`) alongside clamped bar stock in the chuck jaws.
+`machines.json` is the machine index: it maps the IntuiCAM `MachineProfile` ids to the
+headless ini of each machine (plus the GUI inis, tool table, tool-change style).
+
+| IntuiCAM profile id | Config dir | Headless ini | X (radius) mm | Z mm | Max feed/rapid mm/s | Spindle rpm | Tool change | Vismach |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `bench-linuxcnc` | `configs/bench_linuxcnc/` | `bench_linuxcnc_headless.ini` | -5 .. 100 | -300 .. 30 | 50 | 2500 | manual QCTP | no |
+| `modulathe-v2` | `configs/modulathe_v2/` | `modulathe_v2_headless.ini` | -5 .. 131 | -385 .. 15 | 50 | 2000 | manual QCTP | yes |
+| `haas-desktop-lathe` | `configs/desktop_turret/` | `desktop_turret_headless.ini` | -5 .. 63.58 | -54.85 .. 15 | 41.667 | 3000 | 6-station turret | yes |
+| `generic-fanuc` | `configs/generic_fanuc/` | `generic_fanuc_headless.ini` | -5 .. 160 | -500 .. 30 | 333.333 | 4000 | manual QCTP | no |
+
+All four use `trivkins coordinates=XZ`, metric units, 500 mm/s^2 acceleration, and ISO 841
+axes (Z along the spindle, X radial). The limits, velocities, accelerations and spindle
+speeds equal IntuiCAM's `sim/linuxcnc/<id>.ini` key by key (checked by
+`tests/test_inis.py::test_profile_matches_intuicam_values`). `bench_linuxcnc` and
+`generic_fanuc` have headless, AXIS, QtDragon and Gmoccapy inis but no Vismach model
+(a ModuLathe model would be misleading for them); `modulathe_v2` and `desktop_turret`
+show the 3D Vismach model.
+
+Notes:
+- `*_headless.ini` carries no `[EMCIO] TOOL_CHANGE_POSITION` (IntuiCAM profiles have none, and
+  LinuxCNC rapids to it on every `M6`). The GUI inis add it through `toolchange_gui.inc`.
+- AXIS inis load `nc_files/01_facing_and_od_turn.ngc` on start (`OPEN_FILE`).
+- Vismach camera: `VISMACH_SIZE`, `VISMACH_LAT`, `VISMACH_LON` environment variables override the
+  defaults; the spindle is drawn horizontally with the chuck on the left.
 
 Each machine provides 4 composable `.ini` targets built with LinuxCNC `#INCLUDE`:
-- `*_axis.ini` — Stock LinuxCNC AXIS GUI + Vismach 3D model
-- `*_qtdragon.ini` — QtVCP `qtdragon_lathe` GUI + Vismach 3D model
-- `*_gmoccapy.ini` — Gmoccapy lathe touchscreen UI + Vismach 3D model
-- `*_headless.ini` — X11/OpenGL-free CI profile (`DISPLAY = dummy`)
+- `*_axis.ini` - stock LinuxCNC AXIS GUI (+ Vismach 3D model where available)
+- `*_qtdragon.ini` - QtVCP `qtdragon_lathe` GUI
+- `*_gmoccapy.ini` - Gmoccapy lathe touchscreen UI
+- `*_headless.ini` - X11/OpenGL-free CI profile (`DISPLAY = dummy`)
 
 ## HAL Architecture (`hal/`)
 
@@ -29,33 +47,72 @@ Each machine provides 4 composable `.ini` targets built with LinuxCNC `#INCLUDE`
 
 ## Quick Start
 
-Run headless validation against a LinuxCNC 2.10 `uspace` tree (or inside `runner/Dockerfile`):
+All commands need a built LinuxCNC 2.10 `uspace` tree (`LINUXCNC_DIR`, run-in-place) and
+`LD_LIBRARY_PATH=$LINUXCNC_DIR/lib`. Containers that run as root also need
+`RTAPI_UID=<uid>` (the runners set `65534` by default): `rtapi_app` refuses to run as root.
+The Python used must be the one LinuxCNC was built against (`import linuxcnc`).
+
+### Runners (`runner/`)
 
 ```sh
-python3 runner/validate_configs.py --linuxcnc-dir /path/to/linuxcnc
+# Validate every ini (inivar), rs274 on the samples, live runs on all four headless inis
+python3 runner/validate_configs.py --linuxcnc-dir $LINUXCNC_DIR
+
+# Simple headless run: JSON {ok, errors, messages, tools_seen, bounds}
+python3 runner/run_headless.py --ini configs/desktop_turret/desktop_turret_headless.ini \
+  --ngc nc_files/02_g76_threading.ngc --linuxcnc-dir $LINUXCNC_DIR
+
+# IntuiCAM-compatible runner (CLI and JSON are what IntuiCAM's linuxcnc_sim.rs consumes)
+python3 runner/run_sim.py --linuxcnc-dir $LINUXCNC_DIR \
+  --ini configs/bench_linuxcnc/bench_linuxcnc_headless.ini --ngc part.ngc --tool-table tool.tbl \
+  --g54-x 20 --g54-z -100 --feed-override 1.0 --timeout 120 [--probe-z-le -60 | --probe-x-le 20 | --probe-always 0|1]
+
+# ini values through LinuxCNC's own inivar (JSON)
+python3 runner/read_ini.py --linuxcnc-dir $LINUXCNC_DIR --ini configs/modulathe_v2/modulathe_v2_headless.ini
 ```
 
-Execute a single program via the headless runner (handles `#INCLUDE` expansion into a clean temp workspace):
+`run_sim.py` prints one JSON object: `ok, timed_out, soft_limit_error, errors, messages, m00_pauses,
+tools_seen, g54_offset_mm, observed_{x,z}_{min,max}_mm, motion_elapsed_s, program_elapsed_s,
+peak_vel_mm_s, probe_tripped, probed_position_mm, linuxcnc_returncode` (X is machine radius in mm).
+Both runners flatten `#INCLUDE`s with `run_headless.stage_headless_ini`, which also swaps the
+display for the driver and (for `--probe-*`) replaces `hal/probe_sim.hal`. Use them from IntuiCAM
+by pointing its tests at `runner/run_sim.py` / `runner/read_ini.py` and `machines.json`.
+
+### Interactive GUI (AXIS + Vismach)
 
 ```sh
-python3 runner/run_headless.py \
-  --ini configs/desktop_turret/desktop_turret_headless.ini \
-  --ngc nc_files/02_g76_threading.ngc \
-  --linuxcnc-dir /path/to/linuxcnc
+source $LINUXCNC_DIR/scripts/rip-environment
+linuxcnc configs/modulathe_v2/modulathe_v2_axis.ini      # or desktop_turret/desktop_turret_axis.ini
 ```
 
-Launch interactively with Vismach 3D (requires X11 / Wayland):
+Needs `python3-numpy python3-cairo python3-gi-cairo python3-opengl python3-tk xfonts-base`
+and a LinuxCNC built with the GUI. Under Xvfb: `Xvfb :99 -screen 0 1600x1000x24 &`, `DISPLAY=:99`.
+
+### IntuiCAM CLI
 
 ```sh
-source /path/to/linuxcnc/scripts/rip-environment
-linuxcnc configs/modulathe_v2/modulathe_v2_axis.ini
+intuicam plan part.step --machine modulathe-v2 --machine-ini configs/modulathe_v2/modulathe_v2_headless.ini
 ```
 
-Feed directly into IntuiCAM CLI (resolves `#INCLUDE` directives automatically):
+## Tests (`tests/`, pytest)
 
 ```sh
-intuicam plan part.step --machine-ini configs/modulathe_v2/modulathe_v2_axis.ini
+LINUXCNC_DIR=/path/to/linuxcnc LD_LIBRARY_PATH=$LINUXCNC_DIR/lib python3 -m pytest tests -v
 ```
+
+Without `LINUXCNC_DIR` the live tests skip with that reason; the static ones still run.
+Each test names its outside authority in a comment (project rule: tests are anchored to a
+standard, a closed form, the LinuxCNC documentation, or a known implementation).
+
+| File | What it verifies | Reference |
+| --- | --- | --- |
+| `test_inis.py` | 4 machines in `machines.json`; 16 inis expand; `bin/inivar` returns the `machine.inc` limits/velocities/accels/spindle on raw and flattened inis; values equal IntuiCAM's profile inis; headless inis have no park move | LinuxCNC INI docs (`#INCLUDE`, `[AXIS_n]`, `[JOINT_n]`), IntuiCAM profile inis |
+| `test_motion.py` | final position = end point + G54 offset (G8 radius and G7 diameter); G2/G3 arc envelope = closed-form arc bounding box (5 arcs); a move 0.01 mm outside each soft limit is rejected and 0.01 mm inside passes; rest-to-rest time = `d/v+v/a` or `2*sqrt(d/a)` within 3 % + 15 ms | ISO 6983 / LinuxCNC G-code docs (G10 L2, G7, G2/G3, G18), closed forms |
+| `test_toolchange.py` | `T n M6` sequences: tool in spindle and `tool-station-real` follow the commanded order on manual QCTP and the 6-station turret | LinuxCNC G-code (T/M6) and iocontrol docs |
+| `test_threading.py` | G33: dZ/drev = pitch within 1 % and total revs = travel/pitch; G76: pass count from the documented depth law `J*n^(1/R)` (+H spring passes), pitch within 2 % | LinuxCNC G33/G76 docs, ISO 68-1/261 |
+| `test_probe.py` | G38.2 contact: #5070=1, #5061/#5063 = trip point in work coordinates (runner HAL probe and repo `probe_sim.hal`); G7 radial result; G38.2 miss = error, G38.3 miss = no error and #5070=0, already tripped = error | LinuxCNC G38.x docs |
+| `test_runner_contract.py` | `run_sim.py`/`read_ini.py` JSON keys IntuiCAM deserialises, soft-limit flag, `run_headless.py` still works | IntuiCAM `linuxcnc_sim.rs` structs |
+| `test_intuicam_programs.py` | three IntuiCAM-posted programs (`nc_files/intuicam/`) run clean, no soft-limit error, tool order = program `T` words, X/Z envelope within stock/part bounds | IntuiCAM output; bounds in `nc_files/intuicam/SOURCE.md` |
 
 ## License
 
