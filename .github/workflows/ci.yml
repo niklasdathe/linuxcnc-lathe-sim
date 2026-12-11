@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "claude/**"]
   pull_request:
 
 jobs:
@@ -52,5 +52,9 @@ jobs:
             --with-realtime=uspace --disable-gtk --disable-gui --without-libusb-1.0 \
             --disable-check-runtime-deps --disable-build-documentation
           make -j"$(nproc)"
-      - name: Validate all 8 .ini configs, rs274 & live uspace runs
+      - name: Validate all 16 .ini configs, rs274 & live uspace runs
         run: LD_LIBRARY_PATH="/tmp/lcnc/lib:${LD_LIBRARY_PATH:-}" python3 runner/validate_configs.py --linuxcnc-dir /tmp/lcnc
+      - name: Install pytest (system Python, the one LinuxCNC was built against)
+        run: sudo apt-get install -y --no-install-recommends python3-pytest
+      - name: Verification suite (pytest, live LinuxCNC)
+        run: LD_LIBRARY_PATH="/tmp/lcnc/lib:${LD_LIBRARY_PATH:-}" LINUXCNC_DIR=/tmp/lcnc python3 -m pytest tests -v -ra

@@ -22,6 +22,19 @@ import tempfile
 import time
 
 
+def launch_env() -> dict[str, str]:
+    """Environment for the `linuxcnc` launcher: no `DISPLAY`; fallback RTAPI UID when root.
+
+    `rtapi_app` refuses to run as root unless `RTAPI_UID` names a fallback user
+    (LinuxCNC `uspace_rtapi_main.cc`); containers that run as root get `nobody` (65534).
+    """
+    env = os.environ.copy()
+    env.pop("DISPLAY", None)
+    if os.geteuid() == 0 and not env.get("RTAPI_UID"):
+        env["RTAPI_UID"] = "65534"
+    return env
+
+
 def strip_comment(line: str) -> str:
     for idx, ch in enumerate(line):
         if ch in ("#", ";"):
@@ -60,8 +73,15 @@ def stage_headless_ini(
     display_cmd: str,
     param_file: str,
     tool_table: str,
+    extra_halfiles: list[str] | None = None,
+    drop_halfiles: tuple[str, ...] = (),
 ) -> tuple[float, float]:
-    """Flatten `#INCLUDE`s, normalize relative `HALFILE`s, and inject headless `DISPLAY`."""
+    """Flatten `#INCLUDE`s, normalize relative `HALFILE`s, and inject headless `DISPLAY`.
+
+    `extra_halfiles` are appended to `[HAL]` (absolute paths); `drop_halfiles` removes
+    `HALFILE`s whose basename matches (used by run_sim.py to replace `probe_sim.hal`).
+    Returns `(linear_unit_mm, max_feed_override)`.
+    """
     raw_lines = flatten_ini_lines(src_ini)
     sections: dict[str, list[tuple[str, str]]] = {}
     section_order: list[str] = []
@@ -93,7 +113,12 @@ def stage_headless_ini(
     for k, v in sections.get("TRAJ", []):
         if k == "LINEAR_UNITS":
             u = v.strip().lower()
-            unit_scale = 25.4 if u in ("in", "inch", "imperial") else 1.0
+            if u in ("in", "inch", "imperial"):
+                unit_scale = 25.4
+            elif u == "cm":
+                unit_scale = 10.0
+            else:
+                unit_scale = 1.0
     for k, v in sections.get("DISPLAY", []):
         if k == "MAX_FEED_OVERRIDE":
             try:
@@ -111,6 +136,17 @@ def stage_headless_ini(
     replace_or_append("EMCIO", "TOOL_TABLE", tool_table)
     if "HAL" in sections:
         sections["HAL"] = [(k, v) for (k, v) in sections["HAL"] if k != "POSTGUI_HALFILE"]
+        if drop_halfiles:
+            sections["HAL"] = [
+                (k, v)
+                for (k, v) in sections["HAL"]
+                if not (k == "HALFILE" and os.path.basename(v.split()[0]) in drop_halfiles)
+            ]
+    for hal in extra_halfiles or []:
+        if "HAL" not in sections:
+            sections["HAL"] = []
+            section_order.append("HAL")
+        sections["HAL"].append(("HALFILE", hal))
 
     with open(dst_ini, "w", encoding="utf-8") as fh:
         for sec in section_order:
@@ -346,8 +382,7 @@ def run_outer(args: argparse.Namespace) -> int:
             fh.write(f"#!/bin/sh\nexec {sys.executable} {self_path} --driver --config {driver_cfg}\n")
         os.chmod(driver_sh, 0o755)
 
-        env = os.environ.copy()
-        env.pop("DISPLAY", None)
+        env = launch_env()
         proc = subprocess.run(
             ["bash", "-c", f'source "{rip_env}" && exec "{launcher}" -r "{ini_copy}"'],
             env=env,

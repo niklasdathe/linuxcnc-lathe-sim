@@ -6,10 +6,12 @@ loadrt sim_spindle names=sim_spindle
 setp sim_spindle.scale 0.016666667
 
 loadrt limit2 names=spindle_ramp
-setp spindle_ramp.maxv 1500.0
+# Per-machine inertia: [SPINDLE_SIM] in machine.inc (an ideal spindle uses a huge
+# ramp and FILTER_GAIN = 1.0, i.e. feedback equals command within one servo period).
+setp spindle_ramp.maxv [SPINDLE_SIM]RAMP_RPM_PER_S
 
 loadrt lowpass names=spindle_mass
-setp spindle_mass.gain 0.15
+setp spindle_mass.gain [SPINDLE_SIM]FILTER_GAIN
 
 loadrt scale names=spindle_rpm_to_rps
 setp spindle_rpm_to_rps.gain 0.016666667
