@@ -206,16 +206,19 @@ def test_live_trace_stays_on_canonical_path_with_g64_p(lcnc, tmp_path, name, ngc
     assert max(r.line for r in trace) <= len(text.splitlines())
 
 
-@pytest.mark.xfail(strict=True, reason="IntuiCAM#228: no path tolerance set, plain G64 rounds corners by ~25 µm")
-def test_live_default_path_mode_keeps_corners_within_1um(lcnc, tmp_path):
-    # Reference: rs274 canonical path; a finishing pass must reach its corners within
-    # 1 µm (plan §C0). Known failure: programs set no G64 P, so LinuxCNC blends freely.
+def test_live_plain_g64_rounds_corners_beyond_1um(lcnc, tmp_path):
+    # Reference: LinuxCNC G-code reference, "G64 Path Blending": without P the planner
+    # keeps "the best speed possible, no matter how far away from the programmed point
+    # you end up"; rs274 canonical path. nc_files/01 sets no path mode, so its finishing
+    # corner is cut by about 25 µm at 100 % feed. This is why every program run for
+    # verification must set G64 P (IntuiCAM posts G64 P0.001 since IntuiCAM#228).
     name, ngc, mid, tbl = PROGRAMS[0]
     with open(os.path.join(NC, ngc), "r", encoding="utf-8") as fh:
         text = fh.read()
     _res, trace = run_traced(lcnc, tmp_path, name, text, mid, tbl, override="1.0")
     out = compare(_ref_canon(name), trace)
-    assert out["max_feed_corner_miss_mm"] <= 0.001, out["worst_corner"]
+    assert out["max_feed_corner_miss_mm"] > 0.020, out["worst_corner"]
+    assert out["max_deviation_mm"] < 0.050  # bounded by velocity/acceleration, not runaway
 
 
 def test_csv_header_is_the_documented_contract():
