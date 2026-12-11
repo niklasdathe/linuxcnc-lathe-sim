@@ -25,9 +25,9 @@ speeds equal IntuiCAM's built-in machine profiles key by key (IntuiCAM's `linuxc
 `tests/test_inis.py::test_profile_matches_intuicam_values`). `bench_linuxcnc` and
 `generic_fanuc` have headless, AXIS, QtDragon and Gmoccapy inis but no Vismach model
 (a ModuLathe model would be misleading for them); `modulathe_v2` and `desktop_turret`
-show the 3D Vismach model. The ModuLathe v2 model is built from the STL parts in
-`vismach/models/modulathe_v2/` (exported by IntuiCAM's ModuLathe v2 machine model; see
-its `SOURCE.md`), with the tool tip at machine zero on the stock's front face.
+show the 3D Vismach model. The ModuLathe v2 model is the full ModuLathe assembly (77 STL parts in
+`vismach/models/modulathe_v2/<group>/`, exported by IntuiCAM from the MIT ModuLathe
+FreeCAD files; see its `SOURCE.md`), with the tool tip at machine zero on the stock's front face.
 
 ![ModuLathe v2 in Vismach](docs/images/modulathe_v2_vismach_overview.png)
 
