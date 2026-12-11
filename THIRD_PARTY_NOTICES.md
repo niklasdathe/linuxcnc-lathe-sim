@@ -7,6 +7,10 @@ by its authors.
 - Kinematic envelope parameters (`AXIS_X`, `AXIS_Z`, travel limits, spindle speed cap)
   for the `modulathe_v2` profile follow the open-hardware ModuLathe v2 specification by
   Maxim Kachurovskiy (MIT License), cleaned and formatted into LinuxCNC INI/HAL configs.
+- The Vismach meshes in `vismach/models/modulathe_v2/` are exported from IntuiCAM's
+  native ModuLathe v2 model (MIT OR Apache-2.0), whose geometry follows the same
+  ModuLathe design (github.com/kachurovskiy/modulathe, MIT License,
+  Copyright (c) Maxim Kachurovskiy). See `vismach/models/modulathe_v2/SOURCE.md`.
 
 ## LinuxCNC Runtime Integration
 - The configuration `.ini`, `.hal`, Vismach scene builders (`vismach/`), sample `.ngc`
