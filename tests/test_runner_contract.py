@@ -1,0 +1,65 @@
+"""Runner CLI/JSON contract consumed by IntuiCAM (crates/intuicam-nc/tests/linuxcnc_sim.rs)."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+
+from conftest import MACHINES, REPO
+
+# Reference: the `SimResult` / `IniJson` structs IntuiCAM's linuxcnc_sim.rs deserialises
+# (known consumer implementation) -- required keys must stay present.
+SIM_KEYS = {
+    "ok", "timed_out", "soft_limit_error", "errors", "messages", "m00_pauses", "tools_seen",
+    "g54_offset_mm", "observed_x_min_mm", "observed_x_max_mm", "observed_z_min_mm", "observed_z_max_mm",
+    "motion_elapsed_s", "program_elapsed_s", "peak_vel_mm_s", "probe_tripped", "probed_position_mm",
+}
+INI_KEYS = {
+    "linear_unit_mm", "is_lathe", "machine_name", "tool_table", "x_min_mm", "x_max_mm", "z_min_mm", "z_max_mm",
+    "traj_max_vel_mm_min", "x_max_accel_mm_s2", "z_max_accel_mm_s2", "traj_max_accel_mm_s2", "max_rpm",
+    "tool_change_position_zr_mm",
+}
+
+
+def test_read_ini_contract(lcnc, machine):
+    out = subprocess.run([sys.executable, os.path.join(REPO, "runner", "read_ini.py"), "--linuxcnc-dir", lcnc,
+                          "--ini", os.path.join(REPO, MACHINES[machine]["ini"])],
+                         capture_output=True, text=True, check=True).stdout
+    data = json.loads(out)
+    assert INI_KEYS <= set(data)
+    assert data["is_lathe"] is True and data["linear_unit_mm"] == 1.0
+    assert data["tool_table"] == "tool.tbl"
+    assert data["tool_change_position_zr_mm"] is None
+
+
+def test_run_sim_contract_and_soft_limit_flag(lcnc, tmp_path):
+    ini = os.path.join(REPO, MACHINES["bench-linuxcnc"]["ini"])
+
+    def run(prog, g54x="3", g54z="-10"):
+        p = tmp_path / "p.ngc"
+        p.write_text(prog)
+        o = subprocess.run([sys.executable, os.path.join(REPO, "runner", "run_sim.py"), "--linuxcnc-dir", lcnc,
+                            "--ini", ini, "--ngc", str(p), "--g54-x", g54x, "--g54-z", g54z,
+                            "--feed-override", "1.0", "--timeout", "60"], capture_output=True, text=True)
+        return o.returncode, json.loads(o.stdout)
+
+    rc, ok = run("G21 G18 G90 G54 G8\nG0 X20 Z5\nG1 X10 Z-20 F600\nM2\n")
+    assert rc == 0 and SIM_KEYS <= set(ok) and ok["ok"] is True and ok["soft_limit_error"] is False
+    assert ok["g54_offset_mm"] == [3.0, -10.0]
+    # envelope = start (0,0) .. G0 target (X20+3, Z5-10); Z end = -20-10
+    assert ok["observed_x_max_mm"] == __import__("pytest").approx(23.0, abs=0.01)
+    assert ok["observed_z_min_mm"] == __import__("pytest").approx(-30.0, abs=0.01)
+    rc, bad = run("G21 G18 G90 G54 G8\nG0 X500\nM2\n", g54x="0", g54z="0")
+    assert SIM_KEYS <= set(bad) and bad["ok"] is False and bad["soft_limit_error"] is True
+
+
+def test_run_headless_cli_still_works(lcnc):
+    # Reference: sample program semantics: 01_facing_and_od_turn.ngc commands T1 then T2.
+    out = subprocess.run([sys.executable, os.path.join(REPO, "runner", "run_headless.py"),
+                          "--ini", os.path.join(REPO, MACHINES["modulathe-v2"]["ini"]),
+                          "--ngc", os.path.join(REPO, "nc_files", "01_facing_and_od_turn.ngc"),
+                          "--linuxcnc-dir", lcnc], capture_output=True, text=True)
+    data = json.loads(out.stdout)
+    assert out.returncode == 0 and data["ok"] and data["tools_seen"] == [1, 2]

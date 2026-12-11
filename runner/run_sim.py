@@ -28,7 +28,7 @@ import sys
 import tempfile
 import time
 
-from run_headless import stage_headless_ini
+from run_headless import launch_env, stage_headless_ini
 
 
 def run_outer(args: argparse.Namespace) -> int:
@@ -134,8 +134,7 @@ def run_outer(args: argparse.Namespace) -> int:
             )
         os.chmod(driver_sh, 0o755)
 
-        env = os.environ.copy()
-        env.pop("DISPLAY", None)
+        env = launch_env()
         cmd = [
             "bash",
             "-c",
