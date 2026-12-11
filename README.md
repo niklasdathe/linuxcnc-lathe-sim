@@ -5,7 +5,7 @@ Standalone, permissive (`MIT OR Apache-2.0`) virtual LinuxCNC 2.10 (`uspace`) CN
 ![ModuLathe v2 in AXIS (left) and Vismach (right) after running nc_files/01_facing_and_od_turn.ngc](docs/images/modulathe-v2-axis-vismach.png)
 
 *`configs/modulathe_v2/modulathe_v2_axis.ini` under Xvfb, LinuxCNC 2.10 `uspace` at the pinned commit, after
-`nc_files/01_facing_and_od_turn.ngc` ran to the end (camera `VISMACH_SIZE=430 VISMACH_LAT=-12 VISMACH_LON=8`).*
+`nc_files/01_facing_and_od_turn.ngc` ran to the end (default camera, STL model, tool trace in red).*
 
 ## Machine Profiles
 
