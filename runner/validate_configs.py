@@ -3,10 +3,10 @@
 
 Checks:
 1. Syntax compilation (`py_compile`) on all Python files in `vismach/` and `runner/`.
-2. `#INCLUDE` expansion + LinuxCNC `inivar` key verification across all 8 `.ini` configs.
+2. `#INCLUDE` expansion + LinuxCNC `inivar` key verification across all 16 `.ini` configs.
 3. Standalone `rs274` interpreter check on all sample `.ngc` files.
-4. End-to-end live LinuxCNC `uspace` execution of every sample `.ngc` on both
-   `modulathe_v2_headless.ini` and `desktop_turret_headless.ini`.
+4. End-to-end live LinuxCNC `uspace` execution of every sample `.ngc` on all four
+   headless inis listed in `machines.json`.
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ def check_inis_with_inivar(lcnc_dir: str) -> None:
     inivar = os.path.join(lcnc_dir, "bin", "inivar")
     rip_env = os.path.join(lcnc_dir, "scripts", "rip-environment")
     inis = sorted(glob.glob(os.path.join(REPO_ROOT, "configs", "*", "*.ini")))
-    assert len(inis) == 8, f"Expected 8 .ini configs, found {len(inis)}: {inis}"
+    assert len(inis) == 16, f"Expected 16 .ini configs, found {len(inis)}: {inis}"
 
     with tempfile.TemporaryDirectory(prefix="lcnc_inivar_") as tmp:
         for ini in inis:
@@ -106,10 +106,10 @@ def check_rs274_samples(lcnc_dir: str) -> list[str]:
 
 def check_live_uspace(lcnc_dir: str, ngcs: list[str]) -> None:
     runner = os.path.join(REPO_ROOT, "runner", "run_headless.py")
-    headless_inis = [
-        os.path.join(REPO_ROOT, "configs", "modulathe_v2", "modulathe_v2_headless.ini"),
-        os.path.join(REPO_ROOT, "configs", "desktop_turret", "desktop_turret_headless.ini"),
-    ]
+    with open(os.path.join(REPO_ROOT, "machines.json"), "r", encoding="utf-8") as fh:
+        index = json.load(fh)
+    headless_inis = [os.path.join(REPO_ROOT, m["ini"]) for m in index["machines"].values()]
+    assert len(headless_inis) == 4, headless_inis
     for ini in headless_inis:
         for ngc in ngcs:
             res = subprocess.run(
@@ -157,7 +157,7 @@ def main() -> int:
         return 0
 
     lcnc_dir = os.path.abspath(args.linuxcnc_dir)
-    print("2/4 Validating all 8 .ini configs via inivar...", flush=True)
+    print("2/4 Validating all 16 .ini configs via inivar...", flush=True)
     check_inis_with_inivar(lcnc_dir)
 
     print("3/4 Checking sample .ngc programs via rs274...", flush=True)

@@ -1,0 +1,6 @@
+# Tool-change park position (machine coordinates: X radius, Y, Z), GUI profiles only.
+# Kept out of machine.inc so headless/CI runs gain no extra rapid on every M6.
+# Original configuration (MIT OR Apache-2.0).
+
+[EMCIO]
+TOOL_CHANGE_POSITION = 50 0 10
