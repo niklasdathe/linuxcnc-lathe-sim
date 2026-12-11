@@ -76,7 +76,7 @@ def build_model():
     )
 
     spindle_group = HalRotate(
-        [chuck_body, Collection(jaws), clamped_bar, work],
+        [chuck_body, Collection(jaws), clamped_bar],
         comp,
         "spindle_rev",
         360.0,
@@ -121,6 +121,7 @@ def build_model():
     model = Collection([
         fixed_frame,
         spindle_group,
+        work,  # fixed work frame: the tool trace is the X/Z path, not a helix
         z_stage,
     ])
 
