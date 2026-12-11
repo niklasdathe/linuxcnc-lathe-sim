@@ -61,3 +61,11 @@ HOME_OFFSET = 0.0
 HOME_SEARCH_VEL = 0.0
 HOME_LATCH_VEL = 0.0
 HOME_SEQUENCE = 0
+
+# Simulated spindle dynamics (read by hal/sim_spindle_encoder.hal).
+# Ideal spindle: IntuiCAM's MachineProfile for this machine has no spindle
+# acceleration, so the sim reaches commanded speed within one servo period, matching
+# what IntuiCAM's cycle-time estimate assumes.
+[SPINDLE_SIM]
+RAMP_RPM_PER_S = 1000000000.0
+FILTER_GAIN = 1.0
