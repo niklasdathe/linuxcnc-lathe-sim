@@ -24,6 +24,8 @@ show the 3D Vismach model. The ModuLathe v2 model is built from the STL parts in
 `vismach/models/modulathe_v2/` (exported by IntuiCAM's ModuLathe v2 machine model; see
 its `SOURCE.md`), with the tool tip at machine zero on the stock's front face.
 
+![ModuLathe v2 in Vismach](docs/images/modulathe_v2_vismach_overview.png)
+
 Notes:
 - `*_headless.ini` carries no `[EMCIO] TOOL_CHANGE_POSITION` (IntuiCAM profiles have none, and
   LinuxCNC rapids to it on every `M6`). The GUI inis add it through `toolchange_gui.inc`.
