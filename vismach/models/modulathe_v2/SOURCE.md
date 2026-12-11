@@ -2,10 +2,16 @@
 
 | Files | Source | Licence |
 | --- | --- | --- |
-| `bed.stl`, `head.stl`, `spindle.stl`, `chuck_body.stl`, `chuck_jaw_1..3.stl`, `carriage.stl`, `cross_slide.stl`, `toolpost.stl`, `tailstock_body.stl`, `tailstock_plate.stl` | Exported by IntuiCAM's native ModuLathe v2 machine model (`intuicam machine-model --machine modulathe-v2 --stl-dir D`, IntuiCAM branch `claude/project-thread-6bywhp`, exported 2026-12-11 14:01 UTC), binary STL in mm | MIT OR Apache-2.0 (IntuiCAM). The geometry follows Maxim Kachurovskiy's ModuLathe design (github.com/kachurovskiy/modulathe, MIT); see `THIRD_PARTY_NOTICES.md`. The 125 mm chuck is built from measured numbers in IntuiCAM, not from a third-party chuck model. |
+| `<group>/*.stl` (77 parts) and `manifest.json` | IntuiCAM's export of the ModuLathe v2 FreeCAD assembly (kachurovskiy/modulathe at 12fb197, read with Open CASCADE OCP 8.0.1.1 offline; IntuiCAM branch `claude/project-thread-6bywhp` at f3adca1, 2026-12-11), binary STL in mm | Geometry: ModuLathe by Maxim Kachurovskiy, MIT License (github.com/kachurovskiy/modulathe); see `THIRD_PARTY_NOTICES.md`. Export tooling and the 125 mm chuck model (`spindle/chuck_*.stl`, built from measured numbers in IntuiCAM): MIT OR Apache-2.0. |
 
 Frame: ISO 841 / DIN 66217 lathe axes, +Z along the spindle towards the tailstock, +X
-radial towards the cross slide, -Y up, z = 0 on the jaw face. Every part sits at the
-upstream assembly's as-exported pose. `vismach/modulathe_v2_gui.py` moves the carriage
-group so the tool tip is at machine zero (see its docstring). Bed, carriage, cross
-slide, toolpost and tailstock are still simple boxes in this export.
+radial towards the cross slide, -Y up, z = 0 on the jaw face, at pose zero (tool-tip
+reference at x = 0, z = 0). `manifest.json` lists every instance with its group,
+placement matrix and bounding box.
+
+Groups: `static`, `spindle` (turns about Z), `carriage_z`, `cross_slide_x`, `tailstock`.
+
+Left out on purpose (listed in `manifest.json`): `static/BallNut1204` (no placement
+upstream, sits at the document origin) and `cross_slide_x/ToolParting20` (a parting
+blade reaching 32.5 mm past the tip reference; the Vismach scene draws its own turning
+tool).
