@@ -16,11 +16,15 @@ headless ini of each machine (plus the GUI inis, tool table, tool-change style).
 
 All four use `trivkins coordinates=XZ`, metric units, 500 mm/s^2 acceleration, and ISO 841
 axes (Z along the spindle, X radial). The limits, velocities, accelerations and spindle
-speeds equal IntuiCAM's `sim/linuxcnc/<id>.ini` key by key (checked by
+speeds equal IntuiCAM's built-in machine profiles key by key (IntuiCAM's `linuxcnc_sim.rs` checks them against `generate_sim_ini`) (checked by
 `tests/test_inis.py::test_profile_matches_intuicam_values`). `bench_linuxcnc` and
 `generic_fanuc` have headless, AXIS, QtDragon and Gmoccapy inis but no Vismach model
 (a ModuLathe model would be misleading for them); `modulathe_v2` and `desktop_turret`
-show the 3D Vismach model.
+show the 3D Vismach model. The ModuLathe v2 model is built from the STL parts in
+`vismach/models/modulathe_v2/` (exported by IntuiCAM's ModuLathe v2 machine model; see
+its `SOURCE.md`), with the tool tip at machine zero on the stock's front face.
+
+![ModuLathe v2 in Vismach](docs/images/modulathe_v2_vismach_overview.png)
 
 Notes:
 - `*_headless.ini` carries no `[EMCIO] TOOL_CHANGE_POSITION` (IntuiCAM profiles have none, and
