@@ -7,10 +7,34 @@ by its authors.
 - Kinematic envelope parameters (`AXIS_X`, `AXIS_Z`, travel limits, spindle speed cap)
   for the `modulathe_v2` profile follow the open-hardware ModuLathe v2 specification by
   Maxim Kachurovskiy (MIT License), cleaned and formatted into LinuxCNC INI/HAL configs.
-- The Vismach meshes in `vismach/models/modulathe_v2/` are exported from IntuiCAM's
-  native ModuLathe v2 model (MIT OR Apache-2.0), whose geometry follows the same
-  ModuLathe design (github.com/kachurovskiy/modulathe, MIT License,
-  Copyright (c) Maxim Kachurovskiy). See `vismach/models/modulathe_v2/SOURCE.md`.
+- The Vismach meshes in `vismach/models/modulathe_v2/` are converted from the ModuLathe
+  FreeCAD assembly (github.com/kachurovskiy/modulathe at 12fb197) by IntuiCAM's exporter.
+  The 125 mm chuck meshes are IntuiCAM's own model. See
+  `vismach/models/modulathe_v2/SOURCE.md`. ModuLathe licence:
+
+```
+MIT License
+
+Copyright (c) 2024 Maxim Kachurovskiy
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## LinuxCNC Runtime Integration
 - The configuration `.ini`, `.hal`, Vismach scene builders (`vismach/`), sample `.ngc`
