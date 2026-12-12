@@ -111,6 +111,17 @@ Measured on the sample programs at 100 % feed: without a `G64 P` tolerance Linux
 cuts 90° corners by about 25 µm; with `G64 P0.001` every sample stays within 2 µm
 (`tests/test_trace.py`).
 
+**Vismach pose read-back** (closed-loop phase C1). `runner/vismach_poses.py` runs LinuxCNC's own
+`vismach.py` scene classes on the ModuLathe v2 scene (no GUI; a hidden OpenGL window through
+GLFW or GLUT) and writes, for a 5 × 4 grid over the soft limits and for sampled rows of a trace,
+where the tool tip and three corners of one part per group end up in the machine frame.
+IntuiCAM drives its machine twin from the same rows and must agree within 0.01 mm.
+
+```sh
+Xvfb :99 & DISPLAY=:99 python3 runner/vismach_poses.py --vismach $LINUXCNC_DIR/lib/python/vismach.py \
+    --trace run.csv --rows 25 --out poses.json       # needs PyOpenGL (+ glfw or freeglut), libGLU
+```
+
 ### Interactive GUI (AXIS + Vismach)
 
 ```sh

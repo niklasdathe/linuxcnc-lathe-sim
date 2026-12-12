@@ -76,9 +76,10 @@ def load_stl(path):
     return AsciiSTL(data="\n".join(lines))
 
 
-def load_group(group, colors, default):
-    """All STL parts of one kinematic group, coloured by part-name prefix."""
-    parts = []
+def load_group(group, colors, default, extra=()):
+    """All STL parts of one kinematic group, coloured by part-name prefix, plus `extra`
+    scene nodes that move with the group (marker captures for `runner/vismach_poses.py`)."""
+    parts = list(extra)
     for path in sorted(glob.glob(os.path.join(MODEL_DIR, group, "*.stl"))):
         name = os.path.splitext(os.path.basename(path))[0]
         color = next((c for prefix, c in colors if name.startswith(prefix)), default)
@@ -86,13 +87,23 @@ def load_group(group, colors, default):
     return Collection(parts)
 
 
-def build_model():
+def hal_component():
     comp = hal.component("modulathe_v2_gui")
     comp.newpin("x_pos", hal.Type.REAL, hal.Dir.IN)
     comp.newpin("z_pos", hal.Type.REAL, hal.Dir.IN)
     comp.newpin("spindle_rev", hal.Type.REAL, hal.Dir.IN)
     comp.newpin("tool_station", hal.Type.REAL, hal.Dir.IN)
     comp.ready()
+    return comp
+
+
+def build_model(comp=None, markers=None):
+    """The scene. `comp` is the HAL component whose pins drive it (made here when None);
+    `markers` maps a group name to extra scene nodes placed in that group's STL frame,
+    which `runner/vismach_poses.py` uses to read the group transforms back."""
+    if comp is None:
+        comp = hal_component()
+    markers = markers or {}
 
     tooltip = Capture()
     work = Capture()
@@ -116,11 +127,11 @@ def build_model():
     # --- STL frame (jaw face z = 0, -Y up, pose zero) ---------------------------------
     stock = Color(stock_steel, [CylinderZ(-GRIP_LENGTH, STOCK_RADIUS, STOCK_STICKOUT, STOCK_RADIUS)])
     spinning = HalRotate(
-        [load_group("spindle", painted, steel_bright), stock],
+        [load_group("spindle", painted, steel_bright, markers.get("spindle", ())), stock],
         comp, "spindle_rev", 360.0, 0.0, 0.0, 1.0,
     )
     headstock_side = Translate(
-        [load_group("static", painted, cast_iron), load_group("tailstock", painted, cast_iron), spinning],
+        [load_group("static", painted, cast_iron, markers.get("static", ())), load_group("tailstock", painted, cast_iron, markers.get("tailstock", ())), spinning],
         0.0, 0.0, -STOCK_STICKOUT,
     )
 
@@ -130,11 +141,11 @@ def build_model():
     insert = Color(brass, [Box(0.0, -1.5, 0.0, 4.0, 1.5, 6.0)])
 
     x_stage = HalTranslate(
-        [load_group("cross_slide_x", painted, slide_grey), holder, insert, tooltip],
+        [load_group("cross_slide_x", painted, slide_grey, markers.get("cross_slide_x", ())), holder, insert, tooltip],
         comp, "x_pos", 1.0, 0.0, 0.0,
     )
     z_stage = HalTranslate(
-        [load_group("carriage_z", painted, cast_iron), x_stage],
+        [load_group("carriage_z", painted, cast_iron, markers.get("carriage_z", ())), x_stage],
         comp, "z_pos", 0.0, 0.0, 1.0,
     )
 
