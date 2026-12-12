@@ -6,7 +6,10 @@
 
 Frame: ISO 841 / DIN 66217 lathe axes, +Z along the spindle towards the tailstock, +X
 radial towards the cross slide, -Y up, z = 0 on the jaw face, at pose zero (tool-tip
-reference at x = 0, z = 0). `manifest.json` lists every instance with its group,
+reference at x = 0, z = 0: 20 mm outside `Toolpost60`'s -X face, in its chuck-side -Z
+face; IntuiCAM issue #234 moved it there from the toolpost's Z centre line, so the
+`carriage_z` and `cross_slide_x` STLs were moved 30 mm towards +Z, same tessellation;
+their bounds match a fresh `intuicam machine-model --full --pose zero` export within 3 µm). `manifest.json` lists every instance with its group,
 placement matrix and bounding box.
 
 Groups: `static`, `spindle` (turns about Z), `carriage_z`, `cross_slide_x`, `tailstock`.
