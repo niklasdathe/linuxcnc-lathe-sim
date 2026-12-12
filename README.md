@@ -16,7 +16,7 @@ headless ini of each machine (plus the GUI inis, tool table, tool-change style).
 | IntuiCAM profile id | Config dir | Headless ini | X (radius) mm | Z mm | Max feed/rapid mm/s | Spindle rpm | Tool change | Vismach |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `bench-linuxcnc` | `configs/bench_linuxcnc/` | `bench_linuxcnc_headless.ini` | -5 .. 100 | -300 .. 30 | 50 | 2500 | manual QCTP | no |
-| `modulathe-v2` | `configs/modulathe_v2/` | `modulathe_v2_headless.ini` | -5 .. 75 | -120 .. 280 | 50 | 2000 | manual QCTP | yes |
+| `modulathe-v2` | `configs/modulathe_v2/` | `modulathe_v2_headless.ini` | -5 .. 67 | -120 .. 280 | 50 | 2000 | manual QCTP | yes |
 | `haas-desktop-lathe` | `configs/desktop_turret/` | `desktop_turret_headless.ini` | -5 .. 63.58 | -54.85 .. 15 | 41.667 | 3000 | 6-station turret | yes |
 | `generic-fanuc` | `configs/generic_fanuc/` | `generic_fanuc_headless.ini` | -5 .. 160 | -500 .. 30 | 333.333 | 4000 | manual QCTP | no |
 
@@ -26,13 +26,13 @@ speeds equal IntuiCAM's built-in machine profiles key by key (IntuiCAM's `linuxc
 `tests/test_inis.py::test_profile_matches_intuicam_values`). `bench_linuxcnc` and
 `generic_fanuc` have headless, AXIS, QtDragon and Gmoccapy inis but no Vismach model
 (a ModuLathe model would be misleading for them); `modulathe_v2` and `desktop_turret`
-show the 3D Vismach model. The ModuLathe v2 model is the full ModuLathe assembly (77 STL parts in
+show the 3D Vismach model. The ModuLathe v2 model is the full ModuLathe assembly (109 STL parts in
 `vismach/models/modulathe_v2/<group>/`, exported by IntuiCAM from the MIT ModuLathe
 FreeCAD files; see its `SOURCE.md`), with the tool tip at machine zero on the stock's front face.
 
 ![The full ModuLathe v2 assembly in Vismach](docs/images/modulathe_v2_vismach_overview.png)
 
-*The same run with `VISMACH_SIZE=800`: headstock with the Ø125 chuck, carriage and cross slide with the tool block, tailstock.*
+*The same run with `VISMACH_SIZE=800`: headstock with the Ø125 chuck, carriage and cross slide with the tool block and their stepper motors, tailstock with quill, live centre and handwheel.*
 
 Notes:
 - `*_headless.ini` carries no `[EMCIO] TOOL_CHANGE_POSITION` (IntuiCAM profiles have none, and
