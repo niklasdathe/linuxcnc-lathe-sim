@@ -15,7 +15,7 @@ headless ini of each machine (plus the GUI inis, tool table, tool-change style).
 | IntuiCAM profile id | Config dir | Headless ini | X (radius) mm | Z mm | Max feed/rapid mm/s | Spindle rpm | Tool change | Vismach |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `bench-linuxcnc` | `configs/bench_linuxcnc/` | `bench_linuxcnc_headless.ini` | -5 .. 100 | -300 .. 30 | 50 | 2500 | manual QCTP | no |
-| `modulathe-v2` | `configs/modulathe_v2/` | `modulathe_v2_headless.ini` | -5 .. 131 | -385 .. 15 | 50 | 2000 | manual QCTP | yes |
+| `modulathe-v2` | `configs/modulathe_v2/` | `modulathe_v2_headless.ini` | -5 .. 75 | -90 .. 310 | 50 | 2000 | manual QCTP | yes |
 | `haas-desktop-lathe` | `configs/desktop_turret/` | `desktop_turret_headless.ini` | -5 .. 63.58 | -54.85 .. 15 | 41.667 | 3000 | 6-station turret | yes |
 | `generic-fanuc` | `configs/generic_fanuc/` | `generic_fanuc_headless.ini` | -5 .. 160 | -500 .. 30 | 333.333 | 4000 | manual QCTP | no |
 
@@ -110,6 +110,17 @@ the canonical path, per move kind, and how far the trace misses each corner of t
 Measured on the sample programs at 100 % feed: without a `G64 P` tolerance LinuxCNC's blending
 cuts 90° corners by about 25 µm; with `G64 P0.001` every sample stays within 2 µm
 (`tests/test_trace.py`).
+
+**Vismach pose read-back** (closed-loop phase C1). `runner/vismach_poses.py` runs LinuxCNC's own
+`vismach.py` scene classes on the ModuLathe v2 scene (no GUI; a hidden OpenGL window through
+GLFW or GLUT) and writes, for a 5 × 4 grid over the soft limits and for sampled rows of a trace,
+where the tool tip and three corners of one part per group end up in the machine frame.
+IntuiCAM drives its machine twin from the same rows and must agree within 0.01 mm.
+
+```sh
+Xvfb :99 & DISPLAY=:99 python3 runner/vismach_poses.py --vismach $LINUXCNC_DIR/lib/python/vismach.py \
+    --trace run.csv --rows 25 --out poses.json       # needs PyOpenGL (+ glfw or freeglut), libGLU
+```
 
 ### Interactive GUI (AXIS + Vismach)
 
