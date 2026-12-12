@@ -98,6 +98,21 @@ def test_headless_inis_have_no_tool_change_park_move():
 
 
 @pytest.mark.parametrize("ini", ALL_INIS, ids=[os.path.relpath(p, REPO) for p in ALL_INIS])
+def test_tool_change_position_inside_soft_limits(ini):
+    # Reference: LinuxCNC 2.10 docs, INI configuration, [EMCIO] TOOL_CHANGE_POSITION: M6
+    # moves there before the change, and the move is checked against the [AXIS_*] soft
+    # limits like any other ("Linear move ... would exceed X's positive limit", #15).
+    f = _flat(ini)
+    tcp = f.get(("EMCIO", "TOOL_CHANGE_POSITION"))
+    if not tcp:
+        return
+    x, _y, z = (float(v) for v in tcp[-1].split())
+    for ax, v in (("AXIS_X", x), ("AXIS_Z", z)):
+        lo, hi = float(f[(ax, "MIN_LIMIT")][-1]), float(f[(ax, "MAX_LIMIT")][-1])
+        assert lo <= v <= hi, (ax, v, lo, hi)
+
+
+@pytest.mark.parametrize("ini", ALL_INIS, ids=[os.path.relpath(p, REPO) for p in ALL_INIS])
 def test_ini_expands_and_inivar_matches_machine_inc(ini, lcnc, tmp_path):
     # Reference: LinuxCNC INI documentation ([AXIS_n]/[JOINT_n]/[TRAJ]/[SPINDLE_0] keys,
     # `#INCLUDE`), read back through LinuxCNC's own `bin/inivar`. Expected values come from

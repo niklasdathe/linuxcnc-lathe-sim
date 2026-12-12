@@ -5,7 +5,8 @@ Standalone, permissive (`MIT OR Apache-2.0`) virtual LinuxCNC 2.10 (`uspace`) CN
 ![ModuLathe v2 in AXIS (left) and Vismach (right) after running nc_files/01_facing_and_od_turn.ngc](docs/images/modulathe-v2-axis-vismach.png)
 
 *`configs/modulathe_v2/modulathe_v2_axis.ini` under Xvfb, LinuxCNC 2.10 `uspace` at the pinned commit, after
-`nc_files/01_facing_and_od_turn.ngc` ran to the end (default camera, STL model, tool trace in red).*
+`nc_files/01_facing_and_od_turn.ngc` ran to the end. Vismach shows the full ModuLathe v2 assembly
+(`VISMACH_SIZE=450`, default angle), tool trace in red.*
 
 ## Machine Profiles
 
@@ -29,14 +30,16 @@ show the 3D Vismach model. The ModuLathe v2 model is the full ModuLathe assembly
 `vismach/models/modulathe_v2/<group>/`, exported by IntuiCAM from the MIT ModuLathe
 FreeCAD files; see its `SOURCE.md`), with the tool tip at machine zero on the stock's front face.
 
-![ModuLathe v2 in Vismach](docs/images/modulathe_v2_vismach_overview.png)
+![The full ModuLathe v2 assembly in Vismach](docs/images/modulathe_v2_vismach_overview.png)
+
+*The same run with `VISMACH_SIZE=800`: headstock with the Ø125 chuck, carriage and cross slide with the tool block, tailstock.*
 
 Notes:
 - `*_headless.ini` carries no `[EMCIO] TOOL_CHANGE_POSITION` (IntuiCAM profiles have none, and
   LinuxCNC rapids to it on every `M6`). The GUI inis add it through `toolchange_gui.inc`.
 - AXIS inis load `nc_files/01_facing_and_od_turn.ngc` on start (`OPEN_FILE`).
 - Vismach camera: `VISMACH_SIZE`, `VISMACH_LAT`, `VISMACH_LON` environment variables override the
-  defaults; the spindle is drawn horizontally with the chuck on the left.
+  defaults (ModuLathe v2: 600, 30, 20, a view from above); the spindle is drawn horizontally with the chuck on the left.
 
 Each machine provides 4 composable `.ini` targets built with LinuxCNC `#INCLUDE`:
 - `*_axis.ini` - stock LinuxCNC AXIS GUI (+ Vismach 3D model where available)
