@@ -58,7 +58,9 @@ MARKER_PARTS = [
 # Box corners per part: for each axis "min" or "max".
 CORNERS = [("min", "min", "min"), ("max", "max", "max"), ("min", "max", "max")]
 
-# ModuLathe v2 soft limits ([AXIS_X], [AXIS_Z] of configs/modulathe_v2/machine.inc).
+# Spread over the ModuLathe v2 soft limits ([AXIS_X] -5 .. 75, [AXIS_Z] -90 .. 310 of
+# configs/modulathe_v2/machine.inc) and beyond them, so the kinematics are compared away
+# from the travel too.
 X_GRID = [-5.0, 29.0, 63.0, 97.0, 131.0]
 Z_GRID = [-385.0, -252.0, -118.0, 15.0]
 SPINDLE_REVS = [0.0, 0.125, 0.3, 0.5, 1.75, -0.2, 2.6, 0.0625, 3.9, -1.33]
@@ -220,12 +222,15 @@ def main():
     ):
         comp = sys.modules["hal"].component(comp)
     model, tooltip, work, _hud = scene.build_model(comp=comp, markers=nodes)
+    # Vismach's GUI traverses Collection([model, world]) (vismach.main), so the scene's top
+    # node is applied as a child; do the same
+    root = vismach.Collection([model])
 
     def evaluate(x, z, revs, tool):
         comp.update(x_pos=x, z_pos=z, spindle_rev=revs, tool_station=tool)
         glMatrixMode(GL_MODELVIEW)
         glLoadIdentity()
-        model.traverse()
+        root.traverse()
         view2work = vismach.invert(work.t)
 
         def in_work(capture):

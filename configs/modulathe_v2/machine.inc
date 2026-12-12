@@ -21,16 +21,21 @@ MAX_LINEAR_ACCELERATION = 500.000
 [SPINDLE_0]
 MAX_FORWARD_VELOCITY = 2000.000
 
+# Soft limits inside the mechanical travel of the ModuLathe v2 model, measured with
+# IntuiCAM's machine twin on vismach/models/modulathe_v2 (issue #11): the X nut mount
+# reaches the X screw support BF10 at X +78; the Z nut reaches its fixed bearing block
+# BK12C5 at Z -95 and RearStop at Z +337 (machine zero: tool tip on the axis at the
+# stock face, jaw face at Z -40). X -5 .. 75 and Z -90 .. 310 keep a margin.
 [AXIS_X]
 MIN_LIMIT = -5.000000
-MAX_LIMIT = 131.000000
+MAX_LIMIT = 75.000000
 MAX_VELOCITY = 50.000000
 MAX_ACCELERATION = 500.000
 
 [JOINT_0]
 TYPE = LINEAR
 MIN_LIMIT = -5.000000
-MAX_LIMIT = 131.000000
+MAX_LIMIT = 75.000000
 MAX_VELOCITY = 50.000000
 MAX_ACCELERATION = 500.000
 FERROR = 50.0
@@ -42,15 +47,15 @@ HOME_LATCH_VEL = 0.0
 HOME_SEQUENCE = 0
 
 [AXIS_Z]
-MIN_LIMIT = -385.000000
-MAX_LIMIT = 15.000000
+MIN_LIMIT = -90.000000
+MAX_LIMIT = 310.000000
 MAX_VELOCITY = 50.000000
 MAX_ACCELERATION = 500.000
 
 [JOINT_1]
 TYPE = LINEAR
-MIN_LIMIT = -385.000000
-MAX_LIMIT = 15.000000
+MIN_LIMIT = -90.000000
+MAX_LIMIT = 310.000000
 MAX_VELOCITY = 50.000000
 MAX_ACCELERATION = 500.000
 FERROR = 50.0
