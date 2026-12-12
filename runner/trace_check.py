@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare a recorded run trace with LinuxCNC's canonical path (closed-loop phase C0).
 
-Original code (MIT OR Apache-2.0). Pure Python, no LinuxCNC import.
+Original code (proprietary, see LICENSE). Pure Python, no LinuxCNC import.
 
 Reference: the canonical machining functions LinuxCNC's own standalone interpreter
 (`rs274`) emits for the same program, ini and tool table (`STRAIGHT_TRAVERSE`,

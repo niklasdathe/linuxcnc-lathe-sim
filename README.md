@@ -1,6 +1,6 @@
 # linuxcnc-lathe-sim
 
-Standalone, permissive (`MIT OR Apache-2.0`) virtual LinuxCNC 2.10 (`uspace`) CNC lathe simulation repository. Designed for headless CI verification, GUI/IPC integration testing (such as [IntuiCAM](https://github.com/niklasdathe/IntuiCAM) and `IntuiGUI`), and desktop visualization across **AXIS**, **QtDragon**, **Gmoccapy**, and **Vismach 3D**.
+Standalone virtual LinuxCNC 2.10 (`uspace`) CNC lathe simulation repository. Designed for headless CI verification, GUI/IPC integration testing (such as [IntuiCAM](https://github.com/niklasdathe/IntuiCAM) and `IntuiGUI`), and desktop visualization across **AXIS**, **QtDragon**, **Gmoccapy**, and **Vismach 3D**.
 
 ![ModuLathe v2 in AXIS (left) and Vismach (right) after running nc_files/01_facing_and_od_turn.ngc](docs/images/modulathe-v2-axis-vismach.png)
 
@@ -164,4 +164,8 @@ standard, a closed form, the LinuxCNC documentation, or a known implementation).
 
 ## License
 
-Dual-licensed under **MIT OR Apache-2.0**. See `LICENSE-MIT`, `LICENSE-APACHE`, and `THIRD_PARTY_NOTICES.md`.
+Proprietary, all rights reserved: see [`LICENSE`](LICENSE). No permission is given to use, copy,
+modify or distribute this repository without the copyright holder's written permission.
+Versions published before 12 December 2026 under MIT OR Apache-2.0 stay available under those
+terms. Third-party material (the ModuLathe v2 geometry, MIT) keeps its own licence: see
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

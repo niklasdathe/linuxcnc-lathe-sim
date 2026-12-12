@@ -1,5 +1,5 @@
 # Servo-rate run trace (closed-loop verification, phase C0).
-# Original configuration (MIT OR Apache-2.0).
+# Original configuration (proprietary, see LICENSE).
 #
 # LinuxCNC's own `sampler` realtime component copies one row per servo period
 # ([EMCMOT]SERVO_PERIOD, 1 ms in base_traj.inc) into a FIFO; the `halsampler` user

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read a LinuxCNC .ini file using LinuxCNC's own `inivar` utility and emit JSON.
 
-Original tool for IntuiCAM differential verification (MIT OR Apache-2.0).
+Original tool for IntuiCAM differential verification (proprietary, see LICENSE).
 """
 
 import argparse

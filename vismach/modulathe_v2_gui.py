@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Vismach 3D model for ModuLathe v2 (manual QCTP lathe with clamped bar stock).
 
-Original Vismach scene (MIT OR Apache-2.0). The machine is the full ModuLathe v2
+Original Vismach scene (proprietary, see LICENSE). The machine is the full ModuLathe v2
 assembly in `vismach/models/modulathe_v2/<group>/*.stl`, exported by IntuiCAM from
 Maxim Kachurovskiy's MIT-licensed ModuLathe FreeCAD assembly (see SOURCE.md and
 manifest.json there).

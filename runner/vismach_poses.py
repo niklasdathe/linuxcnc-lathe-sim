@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read the ModuLathe v2 group transforms back from Vismach (closed-loop phase C1).
 
-Original program (MIT OR Apache-2.0). It is the reference IntuiCAM's machine twin is
+Original program (proprietary, see LICENSE). It is the reference IntuiCAM's machine twin is
 checked against: LinuxCNC's own `vismach.py` scene classes (`HalTranslate`, `HalRotate`,
 `Translate`, `Scale`, `Rotate`, `Capture`, `invert`) build the scene of
 `vismach/modulathe_v2_gui.py` and traverse it on a real OpenGL matrix stack (Mesa through

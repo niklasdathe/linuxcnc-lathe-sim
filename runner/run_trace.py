@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Servo-rate run traces (closed-loop verification, phase C0): file format and I/O.
 
-Original code (MIT OR Apache-2.0). Pure Python, no LinuxCNC import, so IntuiCAM-side
+Original code (proprietary, see LICENSE). Pure Python, no LinuxCNC import, so IntuiCAM-side
 tools and CI replay jobs can read a recorded trace without a LinuxCNC build.
 
 `hal/trace.hal` records one row per servo period with LinuxCNC's `sampler` and

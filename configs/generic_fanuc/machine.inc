@@ -1,7 +1,7 @@
 # Machine limits & HAL bindings for Generic 2-axis CNC lathe (Fanuc-style).
 # Generic Fanuc-style 2-axis lathe envelope, simulated with a manual QCTP toolchange handshake.
 # Values equal the IntuiCAM MachineProfile "generic-fanuc" (travel, feeds, spindle).
-# Original LinuxCNC config assembly (MIT OR Apache-2.0).
+# Original LinuxCNC config assembly (proprietary, see LICENSE).
 
 [EMC]
 MACHINE = Generic 2-axis CNC lathe (Fanuc-style)

@@ -3,7 +3,7 @@
 Outputs of LinuxCNC itself, recorded so the trace checks can be replayed without a
 LinuxCNC build (`tests/test_trace.py`, replay section). LinuxCNC is GPL; these files are
 its *output* for programs of this repository, not LinuxCNC code, and are committed under
-this repository's `MIT OR Apache-2.0`.
+this repository's licence (proprietary, see `LICENSE`).
 
 - **LinuxCNC:** commit `f6d2c4efbe7be7a5d8fd3aef4f9cd42fc2ee022f` (2.10 pre, `uspace`), built
   as in `.github/workflows/ci.yml`.

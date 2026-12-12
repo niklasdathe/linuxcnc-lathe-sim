@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run a G-code program inside a headless virtual LinuxCNC (`uspace`) lathe.
 
-Original verification harness (MIT OR Apache-2.0), ported from IntuiCAM's
+Original verification harness (proprietary, see LICENSE), ported from IntuiCAM's
 `sim/linuxcnc/run_sim.py`. Invokes LinuxCNC via its command-line launcher
 (`scripts/linuxcnc`) and Python status/command IPC. Unlike the IntuiCAM original it
 accepts the `#INCLUDE`-composed inis of this repo (flattened by
