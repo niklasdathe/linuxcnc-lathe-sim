@@ -4,5 +4,5 @@
 # Original configuration (MIT OR Apache-2.0).
 
 [EMCIO]
-# X 70: above the Ø125 chuck body (radius 62.5) and inside the X soft limit 75 (#15).
-TOOL_CHANGE_POSITION = 70 0 10
+# X 65: above the Ø125 chuck body (radius 62.5) and inside the X soft limit 67 (#15).
+TOOL_CHANGE_POSITION = 65 0 10
