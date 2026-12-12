@@ -15,7 +15,7 @@ headless ini of each machine (plus the GUI inis, tool table, tool-change style).
 | IntuiCAM profile id | Config dir | Headless ini | X (radius) mm | Z mm | Max feed/rapid mm/s | Spindle rpm | Tool change | Vismach |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `bench-linuxcnc` | `configs/bench_linuxcnc/` | `bench_linuxcnc_headless.ini` | -5 .. 100 | -300 .. 30 | 50 | 2500 | manual QCTP | no |
-| `modulathe-v2` | `configs/modulathe_v2/` | `modulathe_v2_headless.ini` | -5 .. 75 | -90 .. 310 | 50 | 2000 | manual QCTP | yes |
+| `modulathe-v2` | `configs/modulathe_v2/` | `modulathe_v2_headless.ini` | -5 .. 75 | -120 .. 280 | 50 | 2000 | manual QCTP | yes |
 | `haas-desktop-lathe` | `configs/desktop_turret/` | `desktop_turret_headless.ini` | -5 .. 63.58 | -54.85 .. 15 | 41.667 | 3000 | 6-station turret | yes |
 | `generic-fanuc` | `configs/generic_fanuc/` | `generic_fanuc_headless.ini` | -5 .. 160 | -500 .. 30 | 333.333 | 4000 | manual QCTP | no |
 

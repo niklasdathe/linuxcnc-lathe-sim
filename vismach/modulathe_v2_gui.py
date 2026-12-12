@@ -11,7 +11,8 @@ Frames
 The STL files use ISO 841 / DIN 66217 lathe axes: +Z along the spindle towards the
 tailstock, +X radial towards the cross slide, -Y up, z = 0 on the chuck jaw face. They
 are exported at pose zero: the tool-tip reference point (20 mm outside the toolpost's
--X face, on its Z centre line) is at x = 0, z = 0. Groups: `static`, `spindle` (turns
+-X face, in its chuck-side -Z face, where the upstream holds its parting blade; IntuiCAM
+issue #234) is at x = 0, z = 0. Groups: `static`, `spindle` (turns
 about Z), `carriage_z` (moves in Z), `cross_slide_x` (moves in X on the carriage) and
 `tailstock` (fixed here).
 
