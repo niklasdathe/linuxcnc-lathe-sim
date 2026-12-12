@@ -15,10 +15,15 @@ jobs:
           python-version: "3.12"
       - name: Check Python syntax & #INCLUDE INI flattening
         run: python3 runner/validate_configs.py
-      - name: Static tests and recorded-trace replay (no LinuxCNC; live tests skip)
+      - name: OpenGL for the Vismach pose read-back (Xvfb, Mesa, GLU)
         run: |
-          python3 -m pip install --quiet pytest
-          python3 -m pytest tests -q -ra
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libglu1-mesa
+          python3 -m pip install --quiet pytest PyOpenGL glfw
+      - name: LinuxCNC's vismach.py at the pinned commit (run as is, never copied in)
+        run: curl -sSfL -o /tmp/vismach.py https://raw.githubusercontent.com/LinuxCNC/linuxcnc/f6d2c4efbe7be7a5d8fd3aef4f9cd42fc2ee022f/lib/python/vismach.py
+      - name: Static tests, recorded-trace replay and Vismach read-back (no LinuxCNC build; live tests skip)
+        run: VISMACH_PY=/tmp/vismach.py xvfb-run -a python3 -m pytest tests -q -ra
 
   linuxcnc-uspace:
     runs-on: ubuntu-24.04
@@ -41,7 +46,8 @@ jobs:
             libxinerama-dev libedit-dev libncurses-dev libudev-dev libfmt-dev \
             libeigen3-dev libsystemd-dev libjansson-dev meson python3-dev \
             python3-pybind11 python3-tk python3-xlib python3-gi python3-yapps \
-            yapps2 tcl tcl8.6-dev tclx tk8.6-dev bwidget psmisc procps
+            yapps2 tcl tcl8.6-dev tclx tk8.6-dev bwidget psmisc procps \
+            xvfb python3-opengl libglut3.12 libglu1-mesa
       - name: Build LinuxCNC 2.10 uspace
         if: steps.lcnc-cache.outputs.cache-hit != 'true'
         run: |
@@ -61,4 +67,4 @@ jobs:
       - name: Install pytest (system Python, the one LinuxCNC was built against)
         run: sudo apt-get install -y --no-install-recommends python3-pytest
       - name: Verification suite (pytest, live LinuxCNC)
-        run: LD_LIBRARY_PATH="/tmp/lcnc/lib:${LD_LIBRARY_PATH:-}" LINUXCNC_DIR=/tmp/lcnc python3 -m pytest tests -v -ra
+        run: LD_LIBRARY_PATH="/tmp/lcnc/lib:${LD_LIBRARY_PATH:-}" LINUXCNC_DIR=/tmp/lcnc xvfb-run -a python3 -m pytest tests -v -ra
