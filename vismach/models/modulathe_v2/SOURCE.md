@@ -2,7 +2,7 @@
 
 | Files | Source | Licence |
 | --- | --- | --- |
-| `<group>/*.stl` (77 upstream parts + 31 added) and `manifest.json` | IntuiCAM's export of the ModuLathe v2 FreeCAD assembly (kachurovskiy/modulathe at 12fb197, read with Open CASCADE OCP 8.0.1.1 offline; IntuiCAM branch `claude/project-thread-6bywhp` at f3adca1, 2026-12-11), binary STL in mm | Geometry: ModuLathe by Maxim Kachurovskiy, MIT License (github.com/kachurovskiy/modulathe); see `THIRD_PARTY_NOTICES.md`. Export tooling and the 125 mm chuck model (`spindle/chuck_*.stl`, built from measured numbers in IntuiCAM): MIT OR Apache-2.0. |
+| `<group>/*.stl` (77 upstream parts + 31 added) and `manifest.json` | IntuiCAM's export of the ModuLathe v2 FreeCAD assembly (kachurovskiy/modulathe at 12fb197, read with Open CASCADE OCP 8.0.1.1 offline; IntuiCAM branch `claude/project-thread-6bywhp` at f3adca1, 2026-12-11), binary STL in mm | Geometry: ModuLathe by Maxim Kachurovskiy, MIT License (github.com/kachurovskiy/modulathe); see `THIRD_PARTY_NOTICES.md`. Export tooling and the 125 mm chuck model (`spindle/chuck_*.stl`, built from measured numbers in IntuiCAM): proprietary, see `LICENSE`. |
 
 Frame: ISO 841 / DIN 66217 lathe axes, +Z along the spindle towards the tailstock, +X
 radial towards the cross slide, -Y up, z = 0 on the jaw face, at pose zero (tool-tip
@@ -22,7 +22,7 @@ files above): parts the upstream assembly does not link. Each one's `origin` in
 `carriage_z/NEMA23_X` (X stepper on HM10-57), `cross_slide_x/BallNut1204` (now mounted in
 its housing), `static/Display_NX8048P050`, `ESP32_WROOM_1`, `HandwheelEncoder1/2`,
 `PowerSupply48V`, `PowerSupply5V`, `CabinetLid`, `SpindleStopHolder`, `M12Nut_*` and
-`M12Washer_*`. Built from standards (MIT OR Apache-2.0): `static/M12Rod1..4` (DIN 976-1
+`M12Washer_*`. Built from standards (proprietary, see LICENSE): `static/M12Rod1..4` (DIN 976-1
 M12), `static/SpindleBeltGT3_9` (Gates GT3 section), `tailstock/TailstockQuill`,
 `LiveCentreMT2` (ISO 296 MT2, ISO 298 60° point) and `TailstockHandwheel` (estimated).
 

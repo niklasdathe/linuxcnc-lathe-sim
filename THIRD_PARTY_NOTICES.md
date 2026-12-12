@@ -1,7 +1,7 @@
 # Third-Party Notices
 
-This repository (`linuxcnc-lathe-sim`) is dual-licensed under **MIT OR Apache-2.0**
-by its authors.
+This repository (`linuxcnc-lathe-sim`) is proprietary, all rights reserved (see `LICENSE`).
+The material below is not covered by that licence and keeps its own licence and notices.
 
 ## ModuLathe v2 Reference Kinematics
 - Kinematic envelope parameters (`AXIS_X`, `AXIS_Z`, travel limits, spindle speed cap)
@@ -42,3 +42,5 @@ SOFTWARE.
   published LinuxCNC INI/HAL/Vismach Python interfaces. No LinuxCNC GPL source files are
   copied or redistributed in this repository; users run these configurations against their
   own local or container LinuxCNC installation.
+- The Vismach scenes import LinuxCNC's `vismach.py` (GPL-2.0) at run time from that
+  installation (CI fetches it at a pinned commit); it is never copied into this repository.

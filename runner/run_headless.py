@@ -6,7 +6,7 @@ writable `sim.var` / `tool.tbl` files without modifying the repository, executes
 G-code program through LinuxCNC's task controller and real-time motion loop, and
 reports observed axis bounds, tools, and errors as JSON.
 
-Original tooling for linuxcnc-lathe-sim (MIT OR Apache-2.0).
+Original tooling for linuxcnc-lathe-sim (proprietary, see LICENSE).
 """
 
 from __future__ import annotations

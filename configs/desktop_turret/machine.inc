@@ -1,6 +1,6 @@
 # Parametric 6-station desktop turret lathe limits & HAL bindings.
 # Envelopes match a compact slanted/flat-bed 6-station bench CNC turret lathe.
-# Original LinuxCNC config assembly (MIT OR Apache-2.0).
+# Original LinuxCNC config assembly (proprietary, see LICENSE).
 
 [EMC]
 MACHINE = Desktop Turret Lathe (6-station)
