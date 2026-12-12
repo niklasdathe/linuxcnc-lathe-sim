@@ -1,7 +1,7 @@
 # Manual quick-change toolpost (QCTP) simulation handshake & Vismach tool-number feed.
 # Keeps prepare/change non-blocking by default so scripted/CI runs never stall;
 # load hal_manualtoolchange in a GUI postgui HAL if interactive prompts are desired.
-# Original configuration (MIT OR Apache-2.0).
+# Original configuration (proprietary, see LICENSE).
 
 loadrt conv_sint_real names=qctp_tool_float
 addf qctp_tool_float servo-thread

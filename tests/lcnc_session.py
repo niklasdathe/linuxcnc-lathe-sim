@@ -3,7 +3,7 @@
 
 Like `runner/run_sim.py` but records a full time series (machine X/Z, speed, selected
 HAL signals) and the final position, and can trip the probe input from Python.
-Original test tooling (MIT OR Apache-2.0). Expected values never come from here; this
+Original test tooling (proprietary, see LICENSE). Expected values never come from here; this
 module only measures what LinuxCNC did.
 """
 
