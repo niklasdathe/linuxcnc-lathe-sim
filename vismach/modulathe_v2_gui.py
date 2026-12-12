@@ -25,9 +25,12 @@ This scene's world frame is the LinuxCNC machine frame (machine zero = 0, 0):
 * `x_pos` moves the cross slide group, `z_pos` the carriage group; the spindle group
   and the stock turn with `spindle_rev`.
 
-Left out of the export: `BallNut1204` (no placement upstream, it sits at the document
-origin) and `ToolParting20` (a parting blade reaching 32.5 mm past the tip reference;
-the sim draws a small turning tool at the tip instead). Stock stick-out, grip length
+The export includes the parts IntuiCAM adds to the upstream assembly (the X stepper, the
+X ball nut mounted, controller display, power supplies, M12 head-to-bed rods, spindle
+belt, tailstock quill, MT2 live centre and handwheel ...; see SOURCE.md). Left out of it:
+`ToolParting20` (a parting blade reaching 32.5 mm past the tip reference) and IntuiCAM's
+`TurningToolSDJCR2020K11` (beside it on the toolpost); the sim draws a small turning tool
+at the tip instead. Stock stick-out, grip length
 and the turning tool are simulation choices, not from the ModuLathe drawings
 (unverified).
 """
