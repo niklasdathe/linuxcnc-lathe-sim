@@ -1,5 +1,5 @@
 ;Facing and OD multi-step turning on metric G21 G18 lathe (G07 diameter mode)
-;Safe inside both ModuLathe v2 (X:-5..131, Z:-385..15) and Desktop Turret (X:-5..63.58, Z:-54.85..15)
+;Safe inside both ModuLathe v2 (X:-5..75, Z:-90..310) and Desktop Turret (X:-5..63.58, Z:-54.85..15)
 G21 G18 G40 G49 G80 G90 G07 G94 G54
 T1 M6 G43
 G96 D1800 S120 M3
