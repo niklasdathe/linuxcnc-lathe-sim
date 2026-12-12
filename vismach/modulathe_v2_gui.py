@@ -169,13 +169,14 @@ def build_model(comp=None, markers=None):
 
 if __name__ == "__main__":
     model, tooltip, work, hud = build_model()
-    # Default camera; override per run with VISMACH_SIZE / VISMACH_LAT / VISMACH_LON.
+    # Default camera: from above (lat -25 looked at the machine from below the bed);
+    # override per run with VISMACH_SIZE / VISMACH_LAT / VISMACH_LON.
     main(
         model,
         tooltip,
         work,
         size=float(os.environ.get("VISMACH_SIZE", 600)),
         hud=hud,
-        lat=float(os.environ.get("VISMACH_LAT", -25)),
-        lon=float(os.environ.get("VISMACH_LON", 0)),
+        lat=float(os.environ.get("VISMACH_LAT", 30)),
+        lon=float(os.environ.get("VISMACH_LON", 20)),
     )
