@@ -22,12 +22,15 @@ MAX_LINEAR_ACCELERATION = 500.000
 MAX_FORWARD_VELOCITY = 2000.000
 
 # Soft limits inside the mechanical travel of the ModuLathe v2 model, measured with
-# IntuiCAM's machine twin on vismach/models/modulathe_v2 (issue #11): the X ball nut's
-# flange (on the nut mount's +X face, now in the model) reaches the X screw support BF10
-# at X +70 (the mount alone at +78); the Z nut reaches its fixed bearing block
-# BK12C5 at Z -125 and RearStop at Z +307 (machine zero: tool tip on the axis at the
-# stock face, jaw face at Z -40; the tip lies in the toolpost's chuck-side face, issue
-# IntuiCAM#234). X -5 .. 67 and Z -120 .. 280 keep a margin.
+# IntuiCAM's machine twin on vismach/models/modulathe_v2 (issues #11, IntuiCAM#260): the X
+# screw, its supports BF10 / HM10-57 and the X motor ride on the cross slide and the X nut
+# sits in its mount on the carriage, so the cross slide's hard stops are HM10-57 reaching
+# the end of its MiddlePlate pocket at X +77 and the short top-plate guard reaching the X
+# rail blocks at X -45 (toolpost bolted 40 mm out from the upstream position on the
+# TopPlate's grid, IntuiCAM#260); the Z nut reaches its fixed bearing block BK12C5 at
+# Z -125 and RearStop at Z +307 (machine zero: tool tip on the axis at the stock face, jaw
+# face at Z -40; the tip lies in the toolpost's chuck-side face, issue IntuiCAM#234).
+# X -5 .. 67 and Z -120 .. 280 keep a margin.
 [AXIS_X]
 MIN_LIMIT = -5.000000
 MAX_LIMIT = 67.000000
