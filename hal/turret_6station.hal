@@ -1,6 +1,6 @@
 # 6-station automatic tool turret handshake & Vismach angle driver.
 # Uses LinuxCNC 2.10 `conv_sint_real` to expose active station number as float.
-# Original configuration (MIT OR Apache-2.0).
+# Original configuration (proprietary, see LICENSE).
 
 loadrt conv_sint_real names=turret_station_float
 addf turret_station_float servo-thread

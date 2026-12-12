@@ -1,7 +1,7 @@
 # Machine limits & HAL bindings for Bench CNC lathe (LinuxCNC).
 # Generic 2-axis bench lathe with a manual quick-change toolpost (QCTP).
 # Values equal the IntuiCAM MachineProfile "bench-linuxcnc" (travel, feeds, spindle).
-# Original LinuxCNC config assembly (MIT OR Apache-2.0).
+# Original LinuxCNC config assembly (proprietary, see LICENSE).
 
 [EMC]
 MACHINE = Bench CNC lathe (LinuxCNC)

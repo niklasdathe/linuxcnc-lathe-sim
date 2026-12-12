@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render a recorded trace against LinuxCNC's canonical path (needs matplotlib).
 
-Original code (MIT OR Apache-2.0). Left: the whole program in the (Z, X-radius) plane,
+Original code (proprietary, see LICENSE). Left: the whole program in the (Z, X-radius) plane,
 canonical path in grey, trace coloured by its deviation. Right: a zoom on the corner
 the trace misses most, with the miss distance marked.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Vismach 3D model for the parametric 6-station desktop turret lathe.
 
-Clean-room original Vismach scene (MIT OR Apache-2.0).
+Clean-room original Vismach scene (proprietary, see LICENSE).
 Features an 80 mm 3-jaw chuck with clamped bar stock extending inside the jaws
 (`-grip_length .. stock_front`) and a 6-station rotating disc turret along Z.
 """

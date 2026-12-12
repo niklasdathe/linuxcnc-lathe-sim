@@ -1,6 +1,6 @@
 # Machine limits & HAL bindings for ModuLathe v2 (open-hardware bench CNC lathe).
 # ModuLathe v2 envelope parameters follow Maxim Kachurovskiy's MIT-licensed spec.
-# Original LinuxCNC config assembly (MIT OR Apache-2.0).
+# Original LinuxCNC config assembly (proprietary, see LICENSE).
 
 [EMC]
 MACHINE = ModuLathe v2

@@ -1,6 +1,6 @@
 # Simulated spindle inertia ramp, encoder feedback, and at-speed detection.
 # Supports G96 constant surface speed, G95 feed/rev, and G33/G76 threading.
-# Original configuration (MIT OR Apache-2.0).
+# Original configuration (proprietary, see LICENSE).
 
 loadrt sim_spindle names=sim_spindle
 setp sim_spindle.scale 0.016666667
