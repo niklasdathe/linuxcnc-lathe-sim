@@ -58,7 +58,7 @@ MARKER_PARTS = [
 # Box corners per part: for each axis "min" or "max".
 CORNERS = [("min", "min", "min"), ("max", "max", "max"), ("min", "max", "max")]
 
-# Spread over the ModuLathe v2 soft limits ([AXIS_X] -5 .. 75, [AXIS_Z] -90 .. 310 of
+# Spread over the ModuLathe v2 soft limits ([AXIS_X] -5 .. 75, [AXIS_Z] -120 .. 280 of
 # configs/modulathe_v2/machine.inc) and beyond them, so the kinematics are compared away
 # from the travel too.
 X_GRID = [-5.0, 29.0, 63.0, 97.0, 131.0]
