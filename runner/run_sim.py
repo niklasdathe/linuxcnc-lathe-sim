@@ -202,7 +202,12 @@ def run_outer(args: argparse.Namespace) -> int:
                 "linuxcnc_returncode": lcnc_rc,
             }
 
-        if raw_trace:
+        if raw_trace and not os.path.exists(raw_trace):
+            # LinuxCNC stopped before halsampler wrote anything: report the run's own
+            # failure instead of a FileNotFoundError from the converter (#13)
+            payload["ok"] = False
+            payload.setdefault("errors", []).append("no trace recorded: LinuxCNC never started the sampler")
+        elif raw_trace:
             period = servo_period_s(ini_copy)
             info = convert_raw_trace(raw_trace, os.path.abspath(args.trace), unit_mm, period)
             payload["trace_path"] = os.path.abspath(args.trace)
