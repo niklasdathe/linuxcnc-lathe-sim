@@ -26,7 +26,12 @@
       },
       "tool_table": "configs/modulathe_v2/tool.tbl",
       "toolchange": "manual-qctp",
-      "vismach": true
+      "vismach": true,
+      "step": {
+        "manifest": "models/step/modulathe_v2/manifest.json",
+        "parts": "models/step/modulathe_v2/parts",
+        "chuck": "models/step/chuck125_vevor/chuck125_vevor.step"
+      }
     },
     "haas-desktop-lathe": {
       "name": "Desktop Turret Lathe (6-station)",
