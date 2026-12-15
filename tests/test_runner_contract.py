@@ -63,3 +63,59 @@ def test_run_headless_cli_still_works(lcnc):
                           "--linuxcnc-dir", lcnc], capture_output=True, text=True)
     data = json.loads(out.stdout)
     assert out.returncode == 0 and data["ok"] and data["tools_seen"] == [1, 2]
+
+
+def test_run_sim_parses_g55_flags():
+    import run_sim
+
+    args = run_sim.build_arg_parser().parse_args(
+        ["--ini", "a.ini", "--ngc", "b.ngc", "--g55-x", "1.5", "--g55-z", "-25.25"]
+    )
+    assert args.g55_x == 1.5
+    assert args.g55_z == -25.25
+
+    defaults = run_sim.build_arg_parser().parse_args(["--ini", "a.ini", "--ngc", "b.ngc"])
+    assert defaults.g55_x is None
+    assert defaults.g55_z is None
+
+
+def test_run_sim_g55_offset(lcnc, tmp_path):
+    # Reference: LinuxCNC G-code docs (`G10 L2 P2` writes the G55 coordinate system offset;
+    # `G55` activates it without altering G54).
+    ini = os.path.join(REPO, MACHINES["bench-linuxcnc"]["ini"])
+    p = tmp_path / "g55.ngc"
+    p.write_text("G21 G18 G90 G55 G8\nG0 X12 Z4\nG1 X8 Z-10 F600\nM2\n", encoding="utf-8")
+    o = subprocess.run(
+        [
+            sys.executable,
+            os.path.join(REPO, "runner", "run_sim.py"),
+            "--linuxcnc-dir",
+            lcnc,
+            "--ini",
+            ini,
+            "--ngc",
+            str(p),
+            "--g54-x",
+            "0",
+            "--g54-z",
+            "-40",
+            "--g55-x",
+            "2",
+            "--g55-z",
+            "-25",
+            "--feed-override",
+            "1.0",
+            "--timeout",
+            "60",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    data = json.loads(o.stdout)
+    assert o.returncode == 0 and data["ok"] is True, data["errors"]
+    assert data["g54_offset_mm"] == [0.0, -40.0]
+    assert data["g55_offset_mm"] == [2.0, -25.0]
+    assert data["observed_x_max_mm"] == __import__("pytest").approx(14.0, abs=0.01)
+    assert data["observed_z_min_mm"] == __import__("pytest").approx(-35.0, abs=0.01)
+
