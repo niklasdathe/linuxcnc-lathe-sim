@@ -130,3 +130,46 @@ def test_ini_expands_and_inivar_matches_machine_inc(ini, lcnc, tmp_path):
         machine = subprocess.run([inivar, "-ini", target, "-sec", "EMC", "-var", "MACHINE"],
                                  capture_output=True, text=True, env=env, check=True).stdout.strip()
         assert machine == expected[("EMC", "MACHINE")]
+
+
+def test_modulathe_v2_tool_table_matches_paulimot_set():
+    # Reference: IntuiCAM's default ModuLathe v2 library (`ToolLibrary::paulimot_12mm()`
+    # T1..T9 and `paulimot_12mm_with_drills()` T10..T16) and `Program::linuxcnc_tool_table()`
+    # (`D = 2 * nose_radius`, LinuxCNC lathe tool orientation `Q`, `P == T`, `X0 Z0`).
+    expected = {
+        1: (0.8, 2),
+        2: (0.8, 2),
+        3: (0.8, 2),
+        4: (0.8, 2),
+        5: (0.8, 1),
+        6: (0.8, 3),
+        7: (0.2, 2),
+        8: (0.1, 2),
+        9: (0.1, 3),
+        10: (0.0, 0),
+        11: (0.0, 0),
+        12: (0.0, 0),
+        13: (0.0, 0),
+        14: (0.0, 0),
+        15: (0.0, 0),
+        16: (0.0, 0),
+    }
+    tbl_path = os.path.join(REPO, MACHINES["modulathe-v2"]["tool_table"])
+    parsed = {}
+    with open(tbl_path, encoding="utf-8") as fh:
+        for line in fh:
+            body = line.split(";", 1)[0].strip()
+            if not body or body.startswith("#"):
+                continue
+            words = {tok[0].upper(): float(tok[1:]) for tok in body.split()}
+            t = int(words["T"])
+            assert int(words["P"]) == t
+            assert words.get("X", 0.0) == pytest.approx(0.0)
+            assert words.get("Z", 0.0) == pytest.approx(0.0)
+            parsed[t] = (words["D"], int(words["Q"]))
+    assert set(parsed) == set(expected)
+    for t, (exp_d, exp_q) in expected.items():
+        got_d, got_q = parsed[t]
+        assert got_d == pytest.approx(exp_d, abs=1e-6), f"T{t} D mismatch: {got_d} vs {exp_d}"
+        assert got_q == exp_q, f"T{t} Q mismatch: {got_q} vs {exp_q}"
+
