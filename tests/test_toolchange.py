@@ -45,3 +45,15 @@ def test_turret_all_six_stations_in_order(sim):
     r = sim("haas-desktop-lathe", prog, signals=("tool-station-real",))
     assert r["ok"], r["errors"]
     assert _collapse(r["series"]["sig"]["tool-station-real"]) == [1, 2, 3, 4, 5, 6, 1]
+
+
+def test_modulathe_v2_paulimot_tools_past_t6(sim):
+    # Reference: LinuxCNC manual QCTP tool change (`T7`..`T16` in `configs/modulathe_v2/tool.tbl`)
+    # verifies tools added for IntuiCAM's Paulimot 12 mm set + drills (#27) load cleanly.
+    seq = [1, 7, 8, 9, 15, 2]
+    prog = "G21 G18 G90 G54 G8\n" + "".join(f"T{t} M6\nG4 P0.15\n" for t in seq) + "M2\n"
+    r = sim("modulathe-v2", prog, signals=("tool-station-real",))
+    assert r["ok"], r["errors"]
+    assert r["tools_seen"] == seq
+    assert _collapse(r["series"]["sig"]["tool-station-real"]) == seq
+
