@@ -8,10 +8,11 @@ accepts the `#INCLUDE`-composed inis of this repo (flattened by
 `run_headless.stage_headless_ini`).
 
 CLI and JSON output are the contract IntuiCAM's `linuxcnc_sim.rs` relies on:
-  --linuxcnc-dir --ini --ngc [--tool-table] [--g54-x] [--g54-z] [--feed-override]
-  [--timeout] [--probe-z-le | --probe-x-le | --probe-always] [--result] [--trace]
+  --linuxcnc-dir --ini --ngc [--tool-table] [--g54-x] [--g54-z] [--g55-x] [--g55-z]
+  [--feed-override] [--timeout] [--probe-z-le | --probe-x-le | --probe-always]
+  [--result] [--trace]
   -> one JSON object on stdout (ok, timed_out, soft_limit_error, errors, messages,
-  m00_pauses, tools_seen, g54_offset_mm, observed_{x,z}_{min,max}_mm,
+  m00_pauses, tools_seen, g54_offset_mm, g55_offset_mm, observed_{x,z}_{min,max}_mm,
   motion_elapsed_s, program_elapsed_s, peak_vel_mm_s, probe_tripped,
   probed_position_mm, linuxcnc_returncode).
 
@@ -134,6 +135,8 @@ def run_outer(args: argparse.Namespace) -> int:
                     "program": ngc_copy,
                     "g54_x": args.g54_x,
                     "g54_z": args.g54_z,
+                    "g55_x": args.g55_x,
+                    "g55_z": args.g55_z,
                     "feed_override": effective_override,
                     "timeout": args.timeout,
                     "unit_mm": unit_mm,
@@ -190,6 +193,7 @@ def run_outer(args: argparse.Namespace) -> int:
                 "m00_pauses": 0,
                 "tools_seen": [],
                 "g54_offset_mm": None,
+                "g55_offset_mm": None,
                 "observed_x_min_mm": None,
                 "observed_x_max_mm": None,
                 "observed_z_min_mm": None,
@@ -264,6 +268,8 @@ def run_driver(cfg_path: str) -> int:
     program = cfg["program"]
     g54_x = float(cfg["g54_x"])
     g54_z = float(cfg["g54_z"])
+    g55_x = cfg.get("g55_x")
+    g55_z = cfg.get("g55_z")
     feed_override = float(cfg["feed_override"])
     timeout = float(cfg["timeout"])
     unit_mm = float(cfg.get("unit_mm", 1.0))
@@ -277,6 +283,7 @@ def run_driver(cfg_path: str) -> int:
     m00_pauses = 0
     timed_out = False
     g54_offset_mm: list[float] | None = None
+    g55_offset_mm: list[float] | None = None
     x_min = float("inf")
     x_max = float("-inf")
     z_min = float("inf")
@@ -373,6 +380,15 @@ def run_driver(cfg_path: str) -> int:
         s.poll()
         drain_errors(e, errors, linuxcnc, messages)
         g54_offset_mm = [s.g5x_offset[0] * unit_mm, s.g5x_offset[2] * unit_mm]
+
+        if g55_x is not None or g55_z is not None:
+            g55_rx = 0.0 if g55_x is None else float(g55_x)
+            g55_rz = 0.0 if g55_z is None else float(g55_z)
+            c.mdi(f"G21 G8 G10 L2 P2 X{g55_rx:.6f} Z{g55_rz:.6f}")
+            c.wait_complete(5.0)
+            s.poll()
+            drain_errors(e, errors, linuxcnc, messages)
+            g55_offset_mm = [g55_rx, g55_rz]
 
         if not errors:
             c.mode(linuxcnc.MODE_AUTO)
@@ -472,6 +488,7 @@ def run_driver(cfg_path: str) -> int:
         m00_pauses=m00_pauses,
         tools_seen=tools_seen,
         g54_offset_mm=g54_offset_mm,
+        g55_offset_mm=g55_offset_mm,
         bounds=bounds,
         motion_elapsed_s=motion_elapsed_s,
         program_elapsed_s=program_elapsed_s,
@@ -513,6 +530,7 @@ def write_result(
     tools_seen: list[int],
     g54_offset_mm: list[float] | None,
     bounds: tuple[float, float, float, float] | None,
+    g55_offset_mm: list[float] | None = None,
     messages: list[str] | None = None,
     motion_elapsed_s: float | None = None,
     program_elapsed_s: float | None = None,
@@ -530,6 +548,7 @@ def write_result(
         "m00_pauses": m00_pauses,
         "tools_seen": tools_seen,
         "g54_offset_mm": g54_offset_mm,
+        "g55_offset_mm": g55_offset_mm,
         "observed_x_min_mm": None if bounds is None else bounds[0],
         "observed_x_max_mm": None if bounds is None else bounds[1],
         "observed_z_min_mm": None if bounds is None else bounds[2],
@@ -546,7 +565,7 @@ def write_result(
         json.dump(payload, fh, indent=2)
 
 
-def main() -> int:
+def build_arg_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser()
     ap.add_argument("--driver", action="store_true")
     ap.add_argument("--config")
@@ -556,6 +575,8 @@ def main() -> int:
     ap.add_argument("--tool-table")
     ap.add_argument("--g54-x", type=float, default=0.0)
     ap.add_argument("--g54-z", type=float, default=0.0)
+    ap.add_argument("--g55-x", type=float, default=None)
+    ap.add_argument("--g55-z", type=float, default=None)
     ap.add_argument("--feed-override", type=float, default=25.0)
     ap.add_argument("--timeout", type=float, default=30.0)
     ap.add_argument("--probe-z-le", type=float, default=None)
@@ -563,6 +584,11 @@ def main() -> int:
     ap.add_argument("--probe-always", type=int, default=None)
     ap.add_argument("--result")
     ap.add_argument("--trace", help="record the run at the servo rate into this CSV file")
+    return ap
+
+
+def main() -> int:
+    ap = build_arg_parser()
     args, _unknown = ap.parse_known_args()
 
     if args.driver:
