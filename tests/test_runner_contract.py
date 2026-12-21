@@ -119,3 +119,27 @@ def test_run_sim_g55_offset(lcnc, tmp_path):
     assert data["observed_x_max_mm"] == __import__("pytest").approx(14.0, abs=0.01)
     assert data["observed_z_min_mm"] == __import__("pytest").approx(-35.0, abs=0.01)
 
+
+
+def test_run_sim_rejects_unknown_flags():
+    # Reference: Python argparse docs, `ArgumentParser.error` / "Exiting methods": invalid
+    # arguments print the usage to stderr and exit with status 2. No LinuxCNC needed (#31).
+    out = subprocess.run(
+        [sys.executable, os.path.join(REPO, "runner", "run_sim.py"), "--linuxcnc-dir", "/nonexistent",
+         "--ini", "a.ini", "--ngc", "b.ngc", "--g56-z", "-50"],
+        capture_output=True, text=True)
+    assert out.returncode == 2
+    assert out.stdout == ""
+    assert "unrecognized arguments: --g56-z -50" in out.stderr
+
+
+def test_run_sim_driver_mode_accepts_linuxcnc_ini_argument(monkeypatch):
+    # Reference: LinuxCNC INI docs, [DISPLAY]DISPLAY: the launcher runs the display program
+    # with `-ini <file>` added, so the driver must not reject it (#31).
+    import run_sim
+
+    seen = []
+    monkeypatch.setattr(run_sim, "run_driver", lambda cfg: seen.append(cfg) or 0)
+    monkeypatch.setattr(sys, "argv", ["run_sim.py", "--driver", "--config", "c.json", "-ini", "m.ini"])
+    assert run_sim.main() == 0
+    assert seen == ["c.json"]
