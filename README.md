@@ -78,15 +78,18 @@ python3 runner/run_headless.py --ini configs/desktop_turret/desktop_turret_headl
 # IntuiCAM-compatible runner (CLI and JSON are what IntuiCAM's linuxcnc_sim.rs consumes)
 python3 runner/run_sim.py --linuxcnc-dir $LINUXCNC_DIR \
   --ini configs/bench_linuxcnc/bench_linuxcnc_headless.ini --ngc part.ngc --tool-table tool.tbl \
-  --g54-x 20 --g54-z -100 --feed-override 1.0 --timeout 120 [--probe-z-le -60 | --probe-x-le 20 | --probe-always 0|1]
+  --g54-x 20 --g54-z -100 [--g55-x 20 --g55-z -80] --feed-override 1.0 --timeout 120 \
+  [--probe-z-le -60 | --probe-x-le 20 | --probe-always 0|1]
 
 # ini values through LinuxCNC's own inivar (JSON)
 python3 runner/read_ini.py --linuxcnc-dir $LINUXCNC_DIR --ini configs/modulathe_v2/modulathe_v2_headless.ini
 ```
 
 `run_sim.py` prints one JSON object: `ok, timed_out, soft_limit_error, errors, messages, m00_pauses,
-tools_seen, g54_offset_mm, observed_{x,z}_{min,max}_mm, motion_elapsed_s, program_elapsed_s,
+tools_seen, g54_offset_mm, g55_offset_mm, observed_{x,z}_{min,max}_mm, motion_elapsed_s, program_elapsed_s,
 peak_vel_mm_s, probe_tripped, probed_position_mm, linuxcnc_returncode` (X is machine radius in mm).
+An unknown flag is an error (exit code 2, usage on stderr, no JSON), so a mistyped offset or probe flag
+cannot run a different setup unnoticed.
 Both runners flatten `#INCLUDE`s with `run_headless.stage_headless_ini`, which also swaps the
 display for the driver and (for `--probe-*`) replaces `hal/probe_sim.hal`. Use them from IntuiCAM
 by pointing its tests at `runner/run_sim.py` / `runner/read_ini.py` and `machines.json`.

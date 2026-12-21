@@ -589,14 +589,18 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     ap = build_arg_parser()
-    args, _unknown = ap.parse_known_args()
+    args, unknown = ap.parse_known_args()
 
     if args.driver:
+        # LinuxCNC starts its DISPLAY program with `-ini <file>` appended: ignore it here only.
         if not args.config:
             print("missing --config in --driver mode", file=sys.stderr)
             return 2
         return run_driver(args.config)
 
+    if unknown:
+        # A dropped offset, probe or trace flag would run a different setup and report ok (#31).
+        ap.error(f"unrecognized arguments: {' '.join(unknown)}")
     if not args.ini or not args.ngc:
         ap.error("--ini and --ngc are required")
     return run_outer(args)
