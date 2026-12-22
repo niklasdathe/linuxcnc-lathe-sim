@@ -1,0 +1,8 @@
+# AXIS side panel of the Intui lathe (panel.xml), loaded once the panel's pins exist.
+# Original configuration (proprietary, see LICENSE).
+
+net turret-station        => pyvcp.station
+net turret-locked  turret.locked  => pyvcp.locked
+net turret-moving  turret.moving  => pyvcp.moving
+net turret-faulted turret.faulted => pyvcp.faulted
+net turret-home    pyvcp.home     => turret.home

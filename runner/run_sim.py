@@ -153,7 +153,7 @@ def run_outer(args: argparse.Namespace) -> int:
             )
         os.chmod(driver_sh, 0o755)
 
-        env = launch_env()
+        env = launch_env(lcnc)
         cmd = [
             "bash",
             "-c",

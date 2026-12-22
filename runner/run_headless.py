@@ -22,13 +22,16 @@ import tempfile
 import time
 
 
-def launch_env() -> dict[str, str]:
+def launch_env(lcnc_dir: str | None = None) -> dict[str, str]:
     """Environment for the `linuxcnc` launcher: no `DISPLAY`; fallback RTAPI UID when root.
 
     `rtapi_app` refuses to run as root unless `RTAPI_UID` names a fallback user
     (LinuxCNC `uspace_rtapi_main.cc`); containers that run as root get `nobody` (65534).
+    With `lcnc_dir`, LINUXCNC_PYTHON names the interpreter for HAL components in Python.
     """
     env = os.environ.copy()
+    if lcnc_dir:
+        env["LINUXCNC_PYTHON"] = lcnc_python(lcnc_dir)
     env.pop("DISPLAY", None)
     if os.geteuid() == 0 and not env.get("RTAPI_UID"):
         env["RTAPI_UID"] = "65534"
@@ -117,11 +120,13 @@ def stage_headless_ini(
     tool_table: str,
     extra_halfiles: list[str] | None = None,
     drop_halfiles: tuple[str, ...] = (),
+    tool_change_position: str | None = None,
 ) -> tuple[float, float]:
     """Flatten `#INCLUDE`s, normalize relative `HALFILE`s, and inject headless `DISPLAY`.
 
     `extra_halfiles` are appended to `[HAL]` (absolute paths); `drop_halfiles` removes
     `HALFILE`s whose basename matches (used by run_sim.py to replace `probe_sim.hal`).
+    `tool_change_position` ("X Y Z", machine) adds the park move that the GUI inis have.
     Returns `(linear_unit_mm, max_feed_override)`.
     """
     raw_lines = flatten_ini_lines(src_ini)
@@ -176,6 +181,8 @@ def stage_headless_ini(
     replace_or_append("DISPLAY", "DISPLAY", display_cmd)
     replace_or_append("RS274NGC", "PARAMETER_FILE", param_file)
     replace_or_append("EMCIO", "TOOL_TABLE", tool_table)
+    if tool_change_position:
+        replace_or_append("EMCIO", "TOOL_CHANGE_POSITION", tool_change_position)
     if "HAL" in sections:
         sections["HAL"] = [(k, v) for (k, v) in sections["HAL"] if k != "POSTGUI_HALFILE"]
         if drop_halfiles:
@@ -404,6 +411,7 @@ def run_outer(args: argparse.Namespace) -> int:
             display_cmd=driver_sh,
             param_file=var_copy,
             tool_table=tbl_copy,
+            tool_change_position=args.tool_change_position,
         )
         effective_override = min(max(args.feed_override, 0.1), max(max_override, 1.0))
 
@@ -424,7 +432,7 @@ def run_outer(args: argparse.Namespace) -> int:
             fh.write(f"#!/bin/sh\nexec {lcnc_python(lcnc)} {self_path} --driver --config {driver_cfg}\n")
         os.chmod(driver_sh, 0o755)
 
-        env = launch_env()
+        env = launch_env(lcnc)
         proc = subprocess.run(
             ["bash", "-c", f'source "{rip_env}" && exec "{launcher}" -r "{ini_copy}"'],
             env=env,
@@ -460,6 +468,8 @@ def main() -> int:
     parser.add_argument("--ini", help="Path to machine .ini file (supports #INCLUDE)")
     parser.add_argument("--ngc", help="Path to G-code program")
     parser.add_argument("--tool-table", help="Optional tool table override")
+    parser.add_argument("--tool-change-position", metavar="'X Y Z'",
+                        help="Machine position M6 moves to first, as the GUI inis have it")
     parser.add_argument("--linuxcnc-dir", help="Path to LinuxCNC run-in-place or prefix dir")
     parser.add_argument("--feed-override", type=float, default=100.0)
     parser.add_argument("--timeout", type=float, default=60.0)

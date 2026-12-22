@@ -26,7 +26,7 @@ loadrt sampler depth=[TRACE]DEPTH cfg=fffffsssb
 addf sampler.0 servo-thread
 setp sampler.0.enable 0
 
-net trace-x     <= joint.0.pos-fb     => sampler.0.pin.0
+net x-machine   <= joint.0.pos-fb     => sampler.0.pin.0
 net trace-z     <= joint.1.pos-fb     => sampler.0.pin.1
 net spindle-revs                      => sampler.0.pin.2
 net spindle-cmd-rpm                   => sampler.0.pin.3
