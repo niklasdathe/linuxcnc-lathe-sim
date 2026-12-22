@@ -63,7 +63,8 @@ def run_session(
         cfg_path = os.path.join(tmp, "cfg.json")
         result = os.path.join(tmp, "result.json")
         unit_mm, max_override = stage_headless_ini(
-            ini, ini_copy, display_cmd=driver_sh, param_file=var, tool_table=tbl
+            ini, ini_copy, display_cmd=driver_sh, param_file=var, tool_table=tbl,
+            python=lcnc_python(lcnc_dir),
         )
         for (sec, key), value in (ini_set or {}).items():
             _replace_ini(ini_copy, sec, key, value)
@@ -87,7 +88,7 @@ def run_session(
         os.chmod(driver_sh, 0o755)
         proc = subprocess.run(
             ["bash", "-c", f'source "{rip_env}" && exec "{launcher}" -r "{ini_copy}"'],
-            env=launch_env(lcnc_dir),
+            env=launch_env(),
             capture_output=True,
             text=True,
             timeout=timeout + 40.0,
