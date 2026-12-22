@@ -1,0 +1,16 @@
+T1  P1  X0 Z0 D0.800000 Q2 ;SCLCR1212-06 right, turning, facing, chamfering
+T2  P2  X0 Z0 D0.800000 Q2 ;SDJCR1212-07 right, turning
+T3  P3  X0 Z0 D0.800000 Q2 ;SDNCN1212-07 neutral, turning
+T4  P4  X0 Z0 D0.800000 Q2 ;SSSCR1215H09 right, facing and chamfering
+T5  P5  X0 Z0 D0.800000 Q1 ;SCLCL1212-06 left, turning
+T6  P6  X0 Z0 D0.800000 Q3 ;SWUCR1012J06 right, boring
+T7  P7  X0 Z0 D0.200000 Q2 ;QA1212R-03 parting and grooving, CK3
+T8  P8  X0 Z0 D0.100000 Q2 ;LW1212R-04 external metric threads, JCL15-120E
+T9  P9  X0 Z0 D0.100000 Q3 ;LN12R-04 internal metric threads, JCL15-120E
+T10 P10 X0 Z0 D0.000000 Q0 ;DIN 1897 stub drill D5 <MK2 chuck>
+T11 P11 X0 Z0 D0.000000 Q0 ;DIN 1897 stub drill D8.5 <MK2 chuck>
+T12 P12 X0 Z0 D0.000000 Q0 ;DIN 1897 stub drill D10 <MK2 chuck>
+T13 P13 X0 Z0 D0.000000 Q0 ;DIN 1897 stub drill D12 <MK2 chuck>
+T14 P14 X0 Z0 D0.000000 Q0 ;DIN 1897 stub drill D13 <ER20 toolpost>
+T15 P15 X0 Z0 D0.000000 Q0 ;ATORN stub drill D18 <ER32 axial, D25 shank>
+T16 P16 X0 Z0 D0.000000 Q0 ;DIN 1897 stub drill D16 <ER32 axial, D25 shank>

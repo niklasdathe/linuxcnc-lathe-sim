@@ -62,7 +62,7 @@ jobs:
             --with-realtime=uspace --disable-gtk --disable-gui --without-libusb-1.0 \
             --disable-check-runtime-deps --disable-build-documentation
           make -j"$(nproc)"
-      - name: Validate all 16 .ini configs, rs274 & live uspace runs
+      - name: Validate all 20 .ini configs, rs274 & live uspace runs
         run: LD_LIBRARY_PATH="/tmp/lcnc/lib:${LD_LIBRARY_PATH:-}" python3 runner/validate_configs.py --linuxcnc-dir /tmp/lcnc
       - name: Install pytest (system Python, the one LinuxCNC was built against)
         run: sudo apt-get install -y --no-install-recommends python3-pytest

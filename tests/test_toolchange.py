@@ -36,6 +36,8 @@ def test_turret_station_float_visits_every_station():
     # Reference: 6-station indexing turret definition (stations 1..6, wrap 6 -> 1); this
     # test only documents the machine registry used by the parametrised test above.
     assert MACHINES["haas-desktop-lathe"]["toolchange"] == "turret-6station"
+    # IntuiLATHE requirement R11: eight indexed tools
+    assert MACHINES["intui-lathe"]["toolchange"] == "turret-8station"
     assert [m for m, v in MACHINES.items() if v["toolchange"] == "manual-qctp"] == [
         "bench-linuxcnc", "modulathe-v2", "generic-fanuc"]
 
