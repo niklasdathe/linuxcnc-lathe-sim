@@ -14,8 +14,7 @@ MACHINE = Intui lathe (1.5 kW servo spindle)
 HALUI = halui
 HALFILE = ../../hal/core_xz_lathe.hal
 HALFILE = ../../hal/sim_spindle_encoder.hal
-# the turret HAL only closes the handshake and passes the station number on: any station count
-HALFILE = ../../hal/turret_6station.hal
+HALFILE = ../../hal/intui_turret.tcl
 HALFILE = ../../hal/probe_sim.hal
 
 [TRAJ]
@@ -66,6 +65,34 @@ HOME_OFFSET = 0.0
 HOME_SEARCH_VEL = 0.0
 HOME_LATCH_VEL = 0.0
 HOME_SEQUENCE = 0
+
+# Turret sequence (hal/intui_turret.py). Values from IntuiLATHE mechanics/params/turret.yaml at 7d21d03,
+# calculated or read there, nothing is measured. Lengths in mm.
+[TURRET]
+STATIONS = 8
+LIFT = 2.8
+# the disc spring (DIN 2093, 63 x 31 x 3.5) at the 8000 N clamp force: mechanics/turret/calc.py spring_travel()
+SPRING_TRAVEL = 0.530
+SCREW_LEAD = 5.0
+# timing belt 45:15, worm 40:1
+MOTOR_RATIO = 120.0
+FAST_RPM = 2000.0
+CLAMP_RPM = 300.0
+CLAMP_SHARE = 0.6
+# assumed: homing speed, and the motor's acceleration in turns/s^2 (2000 rpm in 0.07 s)
+SEARCH_RPM = 1000.0
+MOTOR_ACCEL = 500.0
+# The disc turns only from this machine X (radius) outwards: the largest part's radius of 50 (requirement
+# R10), 0.5 for T1's corner, which turns at 90.5 instead of 90, and 1.5 of clearance (chosen). Jaws that
+# hold D100 from outside reach to 62 (assumed there); they are not covered.
+SAFE_X = 52.0
+
+# How the simulated turret (hal/intui_turret_sim.py) is found at power-up. START_LIFTED = 1 is a power
+# loss during a change; START_DEGREES turns the lifted disc past START_STATION.
+[TURRET_SIM]
+START_STATION = 1
+START_LIFTED = 0
+START_DEGREES = 0
 
 # Simulated spindle dynamics (read by hal/sim_spindle_encoder.hal).
 # Ramp: assumed 2500 rpm/s. The motor's continuous 6.13 Nm at the spindle would turn 0.0068 kg m2

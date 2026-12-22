@@ -45,6 +45,28 @@ overloads the spindle still runs here. IntuiCAM checks the torque. Travel is pro
 
 ![Spindle torque and power limits](docs/images/intui-lathe-spindle.png)
 
+#### Turret
+
+`M6` runs the sequence of the designed turret (IntuiLATHE `mechanics/turret`, one stepper motor): lift 2.8 mm, turn in one
+direction, reverse, clamp. It takes 6.8 s to the next station; the design calculation says 6.5 s without the motor's ramps, and
+9.2 s for seven stations. The station is the tool's pocket (`P`) in the tool table.
+
+![Lift and angle of the disc during T2 M6](docs/images/intui-turret-sequence.png)
+
+- **Safe X.** The disc turns only at machine X ≥ 52 mm (`[TURRET]SAFE_X`). The headless ini has no tool-change position, so the
+  program has to move there itself (`G53 G0 X60` with `G8`); the GUI inis move to X 60 Z 120 on every `M6`.
+- **Faults** end the program with an operator message: X not safe, no such station, disc did not lift, wrong station, disc not
+  seated, change interrupted. While the disc is loose, G-code motion is held (`motion.feed-inhibit`); jogging still works.
+- **Homing** after such a fault, or after a power loss with the disc lifted: move X clear and press *Home turret* in AXIS, or set
+  `turret.home` with `halcmd`. An `M6` without a tool-change position homes by itself first.
+- **Try the faults** with `halcmd setp turret-sim.jam 1`, `turret-sim.slip 1` (stations) or `turret-sim.chip 0.4` (mm), and
+  a power loss with `[TURRET_SIM]START_LIFTED = 1`.
+
+`hal/intui_turret.py` is the sequence and sees only what the real machine will offer (station, seated, motor position).
+`hal/intui_turret_sim.py` is the simulated mechanism. Nothing is measured: the turret is not built.
+
+![A chip in the seat: AXIS shows the fault, motion is held](docs/images/issues/40/axis-chip-fault.png)
+
 Notes:
 - `*_headless.ini` carries no `[EMCIO] TOOL_CHANGE_POSITION` (IntuiCAM profiles have none, and
   LinuxCNC rapids to it on every `M6`). The GUI inis add it through `toolchange_gui.inc`.
@@ -65,6 +87,7 @@ Each machine provides 4 composable `.ini` targets built with LinuxCNC `#INCLUDE`
 | `core_xz_lathe.hal` | `trivkins coordinates=XZ`, `motmod`, X/Z position feedback, E-stop loopback, coolant pins |
 | `sim_spindle_encoder.hal` | `limit2` inertia ramp, `sim_spindle` encoder (`revs`, `index-enable` for `G33`/`G76`), `near` at-speed (`rps` via `scale`) |
 | `manual_toolchange.hal` | Non-blocking QCTP handshake & `conv_sint_real` station float for Vismach |
+| `intui_turret.tcl` | Intui lathe's turret: sequence (`intui_turret.py`), motor (`simple_tp`) and simulated mechanism (`intui_turret_sim.py`) |
 | `turret_6station.hal` | 6-station turret handshake & `conv_sint_real` station float |
 | `probe_sim.hal` | `motion.probe-input` signal hook for `G38.2` datum probing |
 | `trace.hal` | Servo-rate run trace (`sampler` + `halsampler`): X, Z, spindle revs, commanded rpm, speed, tool, program line, motion type, in-position; loaded by `run_sim.py --trace` only |
@@ -170,6 +193,7 @@ standard, a closed form, the LinuxCNC documentation, or a known implementation).
 | `test_inis.py` | 4 machines in `machines.json`; 16 inis expand; `bin/inivar` returns the `machine.inc` limits/velocities/accels/spindle on raw and flattened inis; values equal IntuiCAM's profile inis; headless inis have no park move | LinuxCNC INI docs (`#INCLUDE`, `[AXIS_n]`, `[JOINT_n]`), IntuiCAM profile inis |
 | `test_motion.py` | final position = end point + G54 offset (G8 radius and G7 diameter); G2/G3 arc envelope = closed-form arc bounding box (5 arcs); a move 0.01 mm outside each soft limit is rejected and 0.01 mm inside passes; rest-to-rest time = `d/v+v/a` or `2*sqrt(d/a)` within 3 % + 15 ms | ISO 6983 / LinuxCNC G-code docs (G10 L2, G7, G2/G3, G18), closed forms |
 | `test_toolchange.py` | `T n M6` sequences: tool in spindle and `tool-station-real` follow the commanded order on manual QCTP and the 6-station turret | LinuxCNC G-code (T/M6) and iocontrol docs |
+| `test_intui_turret.py` | Intui turret: change times for 1 to 7 stations, order of the phases, one direction of turning, homing after power loss, every fault, pocket = station; the logic without LinuxCNC and the same live | IntuiLATHE `turret/calc.py` closed form and README; LinuxCNC iocontrol, motion and tool table docs; behaviour after a fault: regression only |
 | `test_threading.py` | G33: dZ/drev = pitch within 1 % and total revs = travel/pitch; G76: pass count from the documented depth law `J*n^(1/R)` (+H spring passes), pitch within 2 % | LinuxCNC G33/G76 docs, ISO 68-1/261 |
 | `test_probe.py` | G38.2 contact: #5070=1, #5061/#5063 = trip point in work coordinates (runner HAL probe and repo `probe_sim.hal`); G7 radial result; G38.2 miss = error, G38.3 miss = no error and #5070=0, already tripped = error | LinuxCNC G38.x docs |
 | `test_runner_contract.py` | `run_sim.py`/`read_ini.py` JSON keys IntuiCAM deserialises, soft-limit flag, `run_headless.py` still works | IntuiCAM `linuxcnc_sim.rs` structs |
