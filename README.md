@@ -18,13 +18,14 @@ headless ini of each machine (plus the GUI inis, tool table, tool-change style).
 | `bench-linuxcnc` | `configs/bench_linuxcnc/` | `bench_linuxcnc_headless.ini` | -5 .. 100 | -300 .. 30 | 50 | 2500 | manual QCTP | no |
 | `modulathe-v2` | `configs/modulathe_v2/` | `modulathe_v2_headless.ini` | -5 .. 67 | -120 .. 280 | 50 | 2000 | manual QCTP | yes |
 | `haas-desktop-lathe` | `configs/desktop_turret/` | `desktop_turret_headless.ini` | -5 .. 63.58 | -54.85 .. 15 | 41.667 | 3000 | 6-station turret | yes |
+| `intui-lathe` | `configs/intui_lathe/` | `intui_lathe_headless.ini` | -27 .. 65 | -102 .. 168 | 100 | 3500 | 8-station turret | no |
 | `generic-fanuc` | `configs/generic_fanuc/` | `generic_fanuc_headless.ini` | -5 .. 160 | -500 .. 30 | 333.333 | 4000 | manual QCTP | no |
 
-All four use `trivkins coordinates=XZ`, metric units, 500 mm/s^2 acceleration, and ISO 841
+All five use `trivkins coordinates=XZ`, metric units, 500 mm/s^2 acceleration, and ISO 841
 axes (Z along the spindle, X radial). The limits, velocities, accelerations and spindle
 speeds equal IntuiCAM's built-in machine profiles key by key (IntuiCAM's `linuxcnc_sim.rs` checks them against `generate_sim_ini`) (checked by
-`tests/test_inis.py::test_profile_matches_intuicam_values`). `bench_linuxcnc` and
-`generic_fanuc` have headless, AXIS, QtDragon and Gmoccapy inis but no Vismach model
+`tests/test_inis.py::test_profile_matches_intuicam_values`). `bench_linuxcnc`,
+`generic_fanuc` and `intui_lathe` have headless, AXIS, QtDragon and Gmoccapy inis but no Vismach model
 (a ModuLathe model would be misleading for them); `modulathe_v2` and `desktop_turret`
 show the 3D Vismach model. The ModuLathe v2 model is the full ModuLathe assembly (109 STL parts in
 `vismach/models/modulathe_v2/<group>/`, exported by IntuiCAM from the MIT ModuLathe
@@ -33,6 +34,16 @@ FreeCAD files; see its `SOURCE.md`), with the tool tip at machine zero on the st
 ![The full ModuLathe v2 assembly in Vismach](docs/images/modulathe_v2_vismach_overview.png)
 
 *The same run with `VISMACH_SIZE=800`: headstock with the Ø125 chuck, carriage and cross slide with the tool block and their stepper motors, tailstock with quill, live centre and handwheel.*
+
+### Intui lathe
+
+`intui-lathe` is the owner's own machine ([IntuiLATHE](https://github.com/niklasdathe/IntuiLATHE)): StepperOnline A6
+servo (1500 W, 4.78 Nm at 3000 rpm) on a 1.5:1 belt, so 6.81 Nm at the spindle up to 2000 rpm and 1.43 kW from there to
+the chuck's 3500 rpm (5 % belt loss assumed). LinuxCNC limits only the speed; it does not model torque, so a program that
+overloads the spindle still runs here. IntuiCAM checks the torque. Travel is provisional, rapids and the spindle ramp
+(2500 rpm/s) are assumed.
+
+![Spindle torque and power limits](docs/images/intui-lathe-spindle.png)
 
 Notes:
 - `*_headless.ini` carries no `[EMCIO] TOOL_CHANGE_POSITION` (IntuiCAM profiles have none, and
@@ -68,7 +79,7 @@ The Python used must be the one LinuxCNC was built against (`import linuxcnc`).
 ### Runners (`runner/`)
 
 ```sh
-# Validate every ini (inivar), rs274 on the samples, live runs on all four headless inis
+# Validate every ini (inivar), rs274 on the samples, live runs on all five headless inis
 python3 runner/validate_configs.py --linuxcnc-dir $LINUXCNC_DIR
 
 # Simple headless run: JSON {ok, errors, messages, tools_seen, bounds}

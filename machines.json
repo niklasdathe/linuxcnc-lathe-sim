@@ -58,6 +58,19 @@
       "tool_table": "configs/generic_fanuc/tool.tbl",
       "toolchange": "manual-qctp",
       "vismach": false
+    },
+    "intui-lathe": {
+      "name": "Intui lathe (1.5 kW servo spindle)",
+      "config_dir": "configs/intui_lathe",
+      "ini": "configs/intui_lathe/intui_lathe_headless.ini",
+      "guis": {
+        "axis": "configs/intui_lathe/intui_lathe_axis.ini",
+        "qtdragon": "configs/intui_lathe/intui_lathe_qtdragon.ini",
+        "gmoccapy": "configs/intui_lathe/intui_lathe_gmoccapy.ini"
+      },
+      "tool_table": "configs/intui_lathe/tool.tbl",
+      "toolchange": "turret-8station",
+      "vismach": false
     }
   }
 }
