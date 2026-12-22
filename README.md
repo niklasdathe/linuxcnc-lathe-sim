@@ -38,7 +38,7 @@ FreeCAD files; see its `SOURCE.md`), with the tool tip at machine zero on the st
 ### Intui lathe
 
 `intui-lathe` is the owner's own machine ([IntuiLATHE](https://github.com/niklasdathe/IntuiLATHE)): StepperOnline A6
-servo (1500 W, 4.78 Nm at 3000 rpm) on a 1.5:1 belt, so 6.81 Nm at the spindle up to 2000 rpm and 1.43 kW from there to
+servo (1500 W, 4.78 Nm at 3000 rpm) on a 1.5:1 belt, less 10 % for its oil seal (maker's manual), so 6.13 Nm at the spindle up to 2000 rpm and 1.28 kW from there to
 the chuck's 3500 rpm (5 % belt loss assumed). LinuxCNC limits only the speed; it does not model torque, so a program that
 overloads the spindle still runs here. IntuiCAM checks the torque. Travel is provisional, rapids and the spindle ramp
 (2500 rpm/s) are assumed.

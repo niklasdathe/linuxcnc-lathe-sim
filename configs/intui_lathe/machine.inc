@@ -68,8 +68,8 @@ HOME_LATCH_VEL = 0.0
 HOME_SEQUENCE = 0
 
 # Simulated spindle dynamics (read by hal/sim_spindle_encoder.hal).
-# Ramp: assumed 2500 rpm/s. The motor's continuous 6.81 Nm at the spindle would turn 0.0068 kg m2
-# (chuck, shaft, pulley, rotor) plus a D100 x 100 steel bar (0.0077 kg m2) up at about 4500 rpm/s
+# Ramp: assumed 2500 rpm/s. The motor's continuous 6.13 Nm at the spindle would turn 0.0068 kg m2
+# (chuck, shaft, pulley, rotor) plus a D100 x 100 steel bar (0.0077 kg m2) up at about 4000 rpm/s
 # (calculated); the rest is reserve for friction and the drive's braking resistor.
 [SPINDLE_SIM]
 RAMP_RPM_PER_S = 2500.0
