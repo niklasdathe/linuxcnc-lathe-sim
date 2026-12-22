@@ -14,7 +14,7 @@ MACHINE = Intui lathe (1.5 kW servo spindle)
 HALUI = halui
 HALFILE = ../../hal/core_xz_lathe.hal
 HALFILE = ../../hal/sim_spindle_encoder.hal
-HALFILE = ../../hal/intui_turret.tcl
+HALFILE = ../../hal/intui_turret.hal
 HALFILE = ../../hal/probe_sim.hal
 
 [TRAJ]
@@ -65,6 +65,12 @@ HOME_OFFSET = 0.0
 HOME_SEARCH_VEL = 0.0
 HOME_LATCH_VEL = 0.0
 HOME_SEQUENCE = 0
+
+# HAL components in Python: interpreter and folder, relative to this one. The headless runners put in
+# the interpreter LinuxCNC was built against and the full path.
+[PYTHON_HAL]
+PYTHON = python3
+DIR = ../../hal
 
 # Turret sequence (hal/intui_turret.py). Values from IntuiLATHE mechanics/params/turret.yaml at 7d21d03,
 # calculated or read there, nothing is measured. Lengths in mm.

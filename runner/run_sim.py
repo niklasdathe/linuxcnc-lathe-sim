@@ -95,6 +95,7 @@ def run_outer(args: argparse.Namespace) -> int:
             tool_table=tbl_copy,
             extra_halfiles=extra_hal or None,
             drop_halfiles=("probe_sim.hal",) if probe_hal else (),
+            python=lcnc_python(lcnc),
         )
 
         if raw_trace:
@@ -153,7 +154,7 @@ def run_outer(args: argparse.Namespace) -> int:
             )
         os.chmod(driver_sh, 0o755)
 
-        env = launch_env(lcnc)
+        env = launch_env()
         cmd = [
             "bash",
             "-c",

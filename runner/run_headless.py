@@ -22,16 +22,13 @@ import tempfile
 import time
 
 
-def launch_env(lcnc_dir: str | None = None) -> dict[str, str]:
+def launch_env() -> dict[str, str]:
     """Environment for the `linuxcnc` launcher: no `DISPLAY`; fallback RTAPI UID when root.
 
     `rtapi_app` refuses to run as root unless `RTAPI_UID` names a fallback user
     (LinuxCNC `uspace_rtapi_main.cc`); containers that run as root get `nobody` (65534).
-    With `lcnc_dir`, LINUXCNC_PYTHON names the interpreter for HAL components in Python.
     """
     env = os.environ.copy()
-    if lcnc_dir:
-        env["LINUXCNC_PYTHON"] = lcnc_python(lcnc_dir)
     env.pop("DISPLAY", None)
     if os.geteuid() == 0 and not env.get("RTAPI_UID"):
         env["RTAPI_UID"] = "65534"
@@ -121,12 +118,14 @@ def stage_headless_ini(
     extra_halfiles: list[str] | None = None,
     drop_halfiles: tuple[str, ...] = (),
     tool_change_position: str | None = None,
+    python: str | None = None,
 ) -> tuple[float, float]:
     """Flatten `#INCLUDE`s, normalize relative `HALFILE`s, and inject headless `DISPLAY`.
 
     `extra_halfiles` are appended to `[HAL]` (absolute paths); `drop_halfiles` removes
     `HALFILE`s whose basename matches (used by run_sim.py to replace `probe_sim.hal`).
     `tool_change_position` ("X Y Z", machine) adds the park move that the GUI inis have.
+    `python` is the interpreter for HAL components in Python (`[PYTHON_HAL]`).
     Returns `(linear_unit_mm, max_feed_override)`.
     """
     raw_lines = flatten_ini_lines(src_ini)
@@ -152,6 +151,8 @@ def stage_headless_ini(
                 parts = val.split(None, 1)
                 abs_hal = os.path.abspath(os.path.join(base_dir, parts[0]))
                 val = f"{abs_hal} {parts[1]}" if len(parts) > 1 else abs_hal
+            if cur_sec == "PYTHON_HAL" and key == "DIR":
+                val = os.path.abspath(os.path.join(base_dir, val))
             sections[cur_sec].append((key, val))
 
     # Override keys for headless CI execution; drop interactive POSTGUI_HALFILE.
@@ -183,6 +184,8 @@ def stage_headless_ini(
     replace_or_append("EMCIO", "TOOL_TABLE", tool_table)
     if tool_change_position:
         replace_or_append("EMCIO", "TOOL_CHANGE_POSITION", tool_change_position)
+    if python and "PYTHON_HAL" in sections:
+        replace_or_append("PYTHON_HAL", "PYTHON", python)
     if "HAL" in sections:
         sections["HAL"] = [(k, v) for (k, v) in sections["HAL"] if k != "POSTGUI_HALFILE"]
         if drop_halfiles:
@@ -412,6 +415,7 @@ def run_outer(args: argparse.Namespace) -> int:
             param_file=var_copy,
             tool_table=tbl_copy,
             tool_change_position=args.tool_change_position,
+            python=lcnc_python(lcnc),
         )
         effective_override = min(max(args.feed_override, 0.1), max(max_override, 1.0))
 
@@ -432,7 +436,7 @@ def run_outer(args: argparse.Namespace) -> int:
             fh.write(f"#!/bin/sh\nexec {lcnc_python(lcnc)} {self_path} --driver --config {driver_cfg}\n")
         os.chmod(driver_sh, 0o755)
 
-        env = launch_env(lcnc)
+        env = launch_env()
         proc = subprocess.run(
             ["bash", "-c", f'source "{rip_env}" && exec "{launcher}" -r "{ini_copy}"'],
             env=env,
