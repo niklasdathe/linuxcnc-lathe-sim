@@ -10,7 +10,7 @@ accepts the `#INCLUDE`-composed inis of this repo (flattened by
 CLI and JSON output are the contract IntuiCAM's `linuxcnc_sim.rs` relies on:
   --linuxcnc-dir --ini --ngc [--tool-table] [--g54-x] [--g54-z] [--g55-x] [--g55-z]
   [--feed-override] [--timeout] [--probe-z-le | --probe-x-le | --probe-always]
-  [--result] [--trace]
+  [--stock-diameter --stock-length --stock-front] [--result] [--trace]
   -> one JSON object on stdout (ok, timed_out, soft_limit_error, errors, messages,
   m00_pauses, tools_seen, g54_offset_mm, g55_offset_mm, observed_{x,z}_{min,max}_mm,
   motion_elapsed_s, program_elapsed_s, peak_vel_mm_s, probe_tripped,
@@ -19,6 +19,9 @@ CLI and JSON output are the contract IntuiCAM's `linuxcnc_sim.rs` relies on:
 With `--trace out.csv` the run is recorded at the servo rate by `hal/trace.hal`
 (LinuxCNC `sampler` + `halsampler`) and the JSON gains `trace_path`, `trace_rows`,
 `trace_dropped`, `trace_overruns` and `servo_period_s` (see `run_trace.py` for the columns).
+
+With `--stock-diameter` (machines with `hal/spindle_load.hal`) the load on the spindle motor is
+estimated and the JSON gains `spindle_load_peak_percent` (100 = the motor's rated torque).
 """
 
 from __future__ import annotations
@@ -98,6 +101,9 @@ def run_outer(args: argparse.Namespace) -> int:
             python=lcnc_python(lcnc),
         )
 
+        if args.stock_diameter is not None:
+            set_stock(ini_copy, args.stock_diameter, args.stock_length, args.stock_front)
+
         if raw_trace:
             # [TRACE] is read by hal/trace.hal through halcmd's ini substitution.
             with open(ini_copy, "a", encoding="utf-8") as fh:
@@ -143,6 +149,7 @@ def run_outer(args: argparse.Namespace) -> int:
                     "unit_mm": unit_mm,
                     "result": result_path,
                     "trace": bool(raw_trace),
+                    "load": args.stock_diameter is not None,
                 },
                 fh,
             )
@@ -227,6 +234,17 @@ def run_outer(args: argparse.Namespace) -> int:
 
         print(json.dumps(payload))
         return 0 if os.path.exists(result_path) else 1
+
+
+def set_stock(ini_path: str, diameter: float, length: float, front: float) -> None:
+    """Replace [STOCK] in a flattened ini (`inivar` reads the first match of a key)."""
+    with open(ini_path, encoding="utf-8") as fh:
+        text = fh.read()
+    if "[STOCK]" not in text:
+        raise SystemExit("--stock-diameter: this machine has no spindle load estimate")
+    section = f"[STOCK]\nDIAMETER = {diameter}\nLENGTH = {length}\nFRONT = {front}\n\n"
+    with open(ini_path, "w", encoding="utf-8") as fh:
+        fh.write(re.sub(r"\[STOCK\]\n(?:[^\[\n].*\n|\n)*", section, text))
 
 
 def drain_errors(err_chan, errors: list[str], linuxcnc_mod, messages: list[str] | None = None) -> None:
@@ -497,8 +515,15 @@ def run_driver(cfg_path: str) -> int:
         probe_tripped=probe_tripped,
         probed_position_mm=probed_position_mm,
         trace_overruns=trace_overruns,
+        load_peak_percent=load_peak_percent() if cfg.get("load") else None,
     )
     return 0
+
+
+def load_peak_percent() -> float:
+    import hal  # noqa: PLC0415
+
+    return float(hal.get_value("spindle-load.peak-percent"))
 
 
 def set_trace_enable(on: bool) -> None:
@@ -539,6 +564,7 @@ def write_result(
     probe_tripped: bool = False,
     probed_position_mm: list[float] | None = None,
     trace_overruns: int | None = None,
+    load_peak_percent: float | None = None,
 ) -> None:
     payload = {
         "ok": ok,
@@ -562,6 +588,8 @@ def write_result(
     }
     if trace_overruns is not None:
         payload["trace_overruns"] = trace_overruns
+    if load_peak_percent is not None:
+        payload["spindle_load_peak_percent"] = load_peak_percent
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(payload, fh, indent=2)
 
@@ -583,6 +611,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--probe-z-le", type=float, default=None)
     ap.add_argument("--probe-x-le", type=float, default=None)
     ap.add_argument("--probe-always", type=int, default=None)
+    ap.add_argument("--stock-diameter", type=float, help="bar in the chuck, mm: estimate the spindle load")
+    ap.add_argument("--stock-length", type=float, default=100.0)
+    ap.add_argument("--stock-front", type=float, default=0.0, help="Z of the bar's front in program coordinates")
     ap.add_argument("--result")
     ap.add_argument("--trace", help="record the run at the servo rate into this CSV file")
     return ap

@@ -1,0 +1,18 @@
+;Spindle load demo for the Intui lathe: C45 bar D40, front face at Z0
+;Set the stock to diameter 40, length 60 first (panel in AXIS, [STOCK] or run_sim.py --stock-diameter 40 --stock-length 60)
+;Passes at 1000 rpm and 0.25 mm per turn: 0.5 mm deep (about 80 % load), then 1.5 mm (about 230 %: the drive trips)
+G21 G18 G40 G49 G80 G90 G8 G94 G54
+G53 G0 X60
+T1 M6 G43
+G97 S1000 M3
+G95 F0.25
+G0 X19.5 Z2
+G1 Z-30
+G0 X21
+G0 Z2
+G0 X18
+G1 Z-28
+G0 X25
+G53 G0 X60
+M5
+M2
