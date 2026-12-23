@@ -2,7 +2,7 @@
 """Validate all LinuxCNC lathe simulation configs, Python GUIs, G-code programs, and live uspace runs.
 
 Checks:
-1. Syntax compilation (`py_compile`) on all Python files in `vismach/` and `runner/`.
+1. Syntax compilation (`py_compile`) on all Python files in `vismach/`, `runner/` and `hal/`.
 2. `#INCLUDE` expansion + LinuxCNC `inivar` key verification across all 20 `.ini` configs.
 3. Standalone `rs274` interpreter check on all sample `.ngc` files.
 4. End-to-end live LinuxCNC `uspace` execution of every sample `.ngc` on all five
@@ -16,6 +16,7 @@ import glob
 import json
 import os
 import py_compile
+import re
 import subprocess
 import sys
 import tempfile
@@ -30,6 +31,7 @@ def check_python_syntax() -> None:
     py_files = sorted(
         glob.glob(os.path.join(REPO_ROOT, "vismach", "*.py"))
         + glob.glob(os.path.join(REPO_ROOT, "runner", "*.py"))
+        + glob.glob(os.path.join(REPO_ROOT, "hal", "*.py"))
     )
     assert py_files, "No Python files found"
     for path in py_files:
@@ -108,9 +110,17 @@ def check_live_uspace(lcnc_dir: str, ngcs: list[str]) -> None:
     runner = os.path.join(REPO_ROOT, "runner", "run_headless.py")
     with open(os.path.join(REPO_ROOT, "machines.json"), "r", encoding="utf-8") as fh:
         index = json.load(fh)
-    headless_inis = [os.path.join(REPO_ROOT, m["ini"]) for m in index["machines"].values()]
-    assert len(headless_inis) == 5, headless_inis
-    for ini in headless_inis:
+    machines = list(index["machines"].values())
+    assert len(machines) == 5, machines
+    for m in machines:
+        ini = os.path.join(REPO_ROOT, m["ini"])
+        park = []
+        if m["toolchange"] == "turret-8station":
+            # this turret refuses to turn near the axis, where the samples change tools: move clear
+            # first, as the GUI inis do
+            inc = os.path.join(REPO_ROOT, m["config_dir"], "toolchange_gui.inc")
+            with open(inc, encoding="utf-8") as fh:
+                park = ["--tool-change-position", re.search(r"^TOOL_CHANGE_POSITION\s*=\s*(.+)$", fh.read(), re.M).group(1)]
         for ngc in ngcs:
             res = subprocess.run(
                 [
@@ -122,6 +132,7 @@ def check_live_uspace(lcnc_dir: str, ngcs: list[str]) -> None:
                     ngc,
                     "--linuxcnc-dir",
                     lcnc_dir,
+                    *park,
                 ],
                 stdin=subprocess.DEVNULL,
                 capture_output=True,

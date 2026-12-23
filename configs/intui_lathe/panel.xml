@@ -1,0 +1,20 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!-- AXIS side panel of the Intui lathe (PyVCP). Pins are connected in postgui_panel.hal.
+     Original configuration (proprietary, see LICENSE). -->
+<pyvcp>
+  <labelframe text="Turret">
+    <font>("Helvetica",12)</font>
+    <vbox>
+      <relief>FLAT</relief><bd>4</bd>
+      <hbox><label><text>"Station"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+        <s32><halpin>"station"</halpin><format>"d"</format><font>("Helvetica",24)</font><width>3</width></s32></hbox>
+      <hbox><label><text>"Clamped"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+        <led><halpin>"locked"</halpin><size>20</size><on_color>"green"</on_color><off_color>"grey"</off_color></led></hbox>
+      <hbox><label><text>"Moving"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+        <led><halpin>"moving"</halpin><size>20</size><on_color>"yellow"</on_color><off_color>"grey"</off_color></led></hbox>
+      <hbox><label><text>"Fault"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+        <led><halpin>"faulted"</halpin><size>20</size><on_color>"red"</on_color><off_color>"grey"</off_color></led></hbox>
+      <button><halpin>"home"</halpin><text>"Home turret"</text><font>("Helvetica",12)</font></button>
+    </vbox>
+  </labelframe>
+</pyvcp>

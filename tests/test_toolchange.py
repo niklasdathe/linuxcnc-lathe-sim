@@ -24,7 +24,8 @@ def test_tool_changes_follow_commanded_sequence(sim, machine):
     # handshake in HAL, so every commanded tool must become the tool in the spindle in order.
     # Expected sequence is the commanded one; tool-station-real is the float station the
     # Vismach model reads (conv_sint_real of tool-number).
-    prog = "G21 G18 G90 G54 G8\n" + "".join(f"T{t} M6\nG4 P0.15\n" for t in SEQ) + "M2\n"
+    # X 60 first: the Intui lathe's turret turns only clear of the largest part.
+    prog = "G21 G18 G90 G54 G8\nG0 X60\n" + "".join(f"T{t} M6\nG4 P0.15\n" for t in SEQ) + "M2\n"
     r = sim(machine, prog, signals=("tool-station-real",))
     assert r["ok"], r["errors"]
     assert r["tools_seen"] == _collapse(SEQ)

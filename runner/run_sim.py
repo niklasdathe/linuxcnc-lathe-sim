@@ -95,6 +95,7 @@ def run_outer(args: argparse.Namespace) -> int:
             tool_table=tbl_copy,
             extra_halfiles=extra_hal or None,
             drop_halfiles=("probe_sim.hal",) if probe_hal else (),
+            python=lcnc_python(lcnc),
         )
 
         if raw_trace:
