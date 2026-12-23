@@ -30,7 +30,7 @@ INTUICAM_PROFILE = {
     "modulathe-v2": (-5.0, 67.0, -120.0, 280.0, 50.0, 500.0, 50.0, 2000.0),
     "haas-desktop-lathe": (-5.0, 63.58, -54.85, 15.0, 41.666667, 500.0, 41.666667, 3000.0),
     # IntuiCAM `MachineProfile::intui_lathe()`: travel from the IntuiLATHE layout, 3500 rpm chuck limit
-    "intui-lathe": (-27.0, 65.0, -102.0, 168.0, 100.0, 500.0, 100.0, 3500.0),
+    "intui-lathe": (-35.0, 65.0, -102.0, 151.0, 100.0, 500.0, 100.0, 3500.0),
     "generic-fanuc": (-5.0, 160.0, -500.0, 30.0, 333.333333, 500.0, 333.333333, 4000.0),
 }
 
