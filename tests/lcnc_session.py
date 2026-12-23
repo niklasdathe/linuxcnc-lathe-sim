@@ -34,11 +34,15 @@ def run_session(
     tool_table: str | None = None,
     signals: tuple[str, ...] = (),
     trip: tuple[str, float] | None = None,
+    ini_set: dict[tuple[str, str], str] | None = None,
+    pins: dict[str, str] | None = None,
 ) -> dict:
     """Run `ngc_text` on `ini` and return the measured result dict.
 
     `trip=("z", -60.0)` sets HAL signal `probe-in` to 1 once machine Z <= -60 (the repo's
     `probe_sim.hal` leaves `probe-in` to be driven externally); `("x", v)` likewise for X.
+    `ini_set` replaces ini values of this run, `pins` are set (`setp`) before the machine is
+    switched on.
     Series keys: t, x, z (machine mm), vel (mm/s), sig (name -> list).
     """
     lcnc_dir = os.path.abspath(lcnc_dir)
@@ -59,8 +63,11 @@ def run_session(
         cfg_path = os.path.join(tmp, "cfg.json")
         result = os.path.join(tmp, "result.json")
         unit_mm, max_override = stage_headless_ini(
-            ini, ini_copy, display_cmd=driver_sh, param_file=var, tool_table=tbl
+            ini, ini_copy, display_cmd=driver_sh, param_file=var, tool_table=tbl,
+            python=lcnc_python(lcnc_dir),
         )
+        for (sec, key), value in (ini_set or {}).items():
+            _replace_ini(ini_copy, sec, key, value)
         with open(cfg_path, "w", encoding="utf-8") as fh:
             json.dump(
                 {
@@ -71,6 +78,7 @@ def run_session(
                     "unit_mm": unit_mm,
                     "signals": list(signals),
                     "trip": trip,
+                    "pins": pins or {},
                     "result": result,
                 },
                 fh,
@@ -97,6 +105,22 @@ def run_session(
             }
         with open(result, "r", encoding="utf-8") as fh:
             return json.load(fh)
+
+
+def _replace_ini(path: str, sec: str, key: str, value: str) -> None:
+    """Replace `[sec]key` in a flattened ini; the key must exist."""
+    with open(path, encoding="utf-8") as fh:
+        lines = fh.read().splitlines()
+    cur, hits = None, 0
+    for n, line in enumerate(lines):
+        if line.startswith("["):
+            cur = line.strip("[]")
+        elif cur == sec and line.split("=", 1)[0].strip() == key:
+            lines[n] = f"{key} = {value}"
+            hits += 1
+    assert hits == 1, f"[{sec}]{key} found {hits} times"
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
 
 
 def driver(cfg_path: str) -> int:
@@ -177,6 +201,8 @@ def driver(cfg_path: str) -> int:
                 tripped = True
 
     try:
+        for pin, value in cfg["pins"].items():
+            hal.set_p(pin, value)
         c.state(linuxcnc.STATE_ESTOP_RESET)
         c.wait_complete(5.0)
         c.state(linuxcnc.STATE_ON)
