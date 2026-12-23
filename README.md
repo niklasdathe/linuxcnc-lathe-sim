@@ -107,6 +107,7 @@ loses speed above three times the rated torque. A tripped drive switches the mac
 | `spindle_load.hal` | Intui lathe's motor load from the cut (`spindle_load.py`), drop of speed and drive fault |
 | `turret_6station.hal` | 6-station turret handshake & `conv_sint_real` station float |
 | `probe_sim.hal` | `motion.probe-input` signal hook for `G38.2` datum probing |
+| `touch_cup_sim.py` | Simulated touch switch in the chuck with a turned cup, for setting tools with `G38.2`: tools are flat shapes with their true offsets; loaded by `run_sim.py --touch-cup cup.json` only |
 | `trace.hal` | Servo-rate run trace (`sampler` + `halsampler`): X, Z, spindle revs, commanded rpm, speed, tool, program line, motion type, in-position; loaded by `run_sim.py --trace` only |
 
 ## Quick Start
@@ -130,7 +131,7 @@ python3 runner/run_headless.py --ini configs/desktop_turret/desktop_turret_headl
 python3 runner/run_sim.py --linuxcnc-dir $LINUXCNC_DIR \
   --ini configs/bench_linuxcnc/bench_linuxcnc_headless.ini --ngc part.ngc --tool-table tool.tbl \
   --g54-x 20 --g54-z -100 [--g55-x 20 --g55-z -80] --feed-override 1.0 --timeout 120 \
-  [--probe-z-le -60 | --probe-x-le 20 | --probe-always 0|1]
+  [--probe-z-le -60 | --probe-x-le 20 | --probe-always 0|1 | --touch-cup cup.json]
 
 # ini values through LinuxCNC's own inivar (JSON)
 python3 runner/read_ini.py --linuxcnc-dir $LINUXCNC_DIR --ini configs/modulathe_v2/modulathe_v2_headless.ini
@@ -142,7 +143,7 @@ peak_vel_mm_s, probe_tripped, probed_position_mm, linuxcnc_returncode` (X is mac
 An unknown flag is an error (exit code 2, usage on stderr, no JSON), so a mistyped offset or probe flag
 cannot run a different setup unnoticed.
 Both runners flatten `#INCLUDE`s with `run_headless.stage_headless_ini`, which also swaps the
-display for the driver and (for `--probe-*`) replaces `hal/probe_sim.hal`. Use them from IntuiCAM
+display for the driver and (for `--probe-*` and `--touch-cup`) replaces `hal/probe_sim.hal`. Use them from IntuiCAM
 by pointing its tests at `runner/run_sim.py` / `runner/read_ini.py` and `machines.json`.
 
 ### Run traces (`--trace`)
@@ -213,6 +214,7 @@ standard, a closed form, the LinuxCNC documentation, or a known implementation).
 | `test_intui_turret.py` | Intui turret: change times for 1 to 7 stations, order of the phases, one direction of turning, homing after power loss, every fault, pocket = station; the logic without LinuxCNC and the same live | IntuiLATHE `turret/calc.py` closed form and README; LinuxCNC iocontrol, motion and tool table docs; behaviour after a fault: regression only |
 | `test_spindle_load.py` | Torque of turning, facing, boring and parting; energy of a pass; depths the motor holds; rated curve; live: steady pass, trip, drop of speed, no load for threads or without stock, `run_sim.py` key | Kienzle's law, Sandvik power formula, Pappus, IntuiLATHE `design/README.md`, IntuiCAM profile; trip time: regression only |
 | `test_threading.py` | G33: dZ/drev = pitch within 1 % and total revs = travel/pitch; G76: pass count from the documented depth law `J*n^(1/R)` (+H spring passes), pitch within 2 % | LinuxCNC G33/G76 docs, ISO 68-1/261 |
+| `test_touch_cup.py` | The simulated cup closes where flat tools of known shape touch it (closed form), and `G38.2` stops there in LinuxCNC | plane geometry; LinuxCNC G38.x docs |
 | `test_probe.py` | G38.2 contact: #5070=1, #5061/#5063 = trip point in work coordinates (runner HAL probe and repo `probe_sim.hal`); G7 radial result; G38.2 miss = error, G38.3 miss = no error and #5070=0, already tripped = error | LinuxCNC G38.x docs |
 | `test_runner_contract.py` | `run_sim.py`/`read_ini.py` JSON keys IntuiCAM deserialises, soft-limit flag, `run_headless.py` still works | IntuiCAM `linuxcnc_sim.rs` structs |
 | `test_trace.py` | trace format and gap counting; canonical arcs, corners and tool offsets against closed forms; recorded traces replayed against recorded rs274 canon (no LinuxCNC needed); live: rs274 output equals the recorded canon, every sample of the six programs with `G64 P0.001` within 2 µm of the canonical path and every corner passed within 2 µm, no dropped samples, rows = machine time; plain `G64` (no P) misses corners by > 20 µm, measured live | rs274 canonical path (NIST IR 6556 canonical functions), LinuxCNC `G64 P` docs, closed forms |
