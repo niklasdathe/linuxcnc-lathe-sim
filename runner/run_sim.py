@@ -9,7 +9,7 @@ accepts the `#INCLUDE`-composed inis of this repo (flattened by
 
 CLI and JSON output are the contract IntuiCAM's `linuxcnc_sim.rs` relies on:
   --linuxcnc-dir --ini --ngc [--tool-table] [--g54-x] [--g54-z] [--g55-x] [--g55-z]
-  [--feed-override] [--timeout] [--probe-z-le | --probe-x-le | --probe-always]
+  [--feed-override] [--timeout] [--probe-z-le | --probe-x-le | --probe-always | --touch-cup]
   [--stock-diameter --stock-length --stock-front] [--result] [--trace]
   -> one JSON object on stdout (ok, timed_out, soft_limit_error, errors, messages,
   m00_pauses, tools_seen, g54_offset_mm, g55_offset_mm, observed_{x,z}_{min,max}_mm,
@@ -83,6 +83,7 @@ def run_outer(args: argparse.Namespace) -> int:
             args.probe_z_le is not None
             or args.probe_x_le is not None
             or args.probe_always is not None
+            or args.touch_cup is not None
         )
         probe_hal = os.path.join(tmp, "probe_sim.hal") if wants_probe else None
         raw_trace = os.path.join(tmp, "trace.raw") if args.trace else None
@@ -111,7 +112,20 @@ def run_outer(args: argparse.Namespace) -> int:
 
         if probe_hal:
             hal_lines: list[str] = []
-            if args.probe_always is not None:
+            if args.touch_cup is not None:
+                # hal/touch_cup_sim.py: a cup on a touch switch in the chuck
+                sim = os.path.join(REPO_ROOT, "hal", "touch_cup_sim.py")
+                with open(ini_copy, "a", encoding="utf-8") as fh:
+                    fh.write(f"\n[TOUCH_CUP]\nFILE = {os.path.abspath(args.touch_cup)}\n")
+                hal_lines.extend([
+                    f"loadusr -Wn touch-cup-sim {lcnc_python(lcnc)} {sim}\n",
+                    "net j0-pos => touch-cup-sim.x\n",
+                    "net j1-pos => touch-cup-sim.z\n",
+                    "net tool-number-s32 => touch-cup-sim.tool\n",
+                    "net trace-line <= motion.program-line => touch-cup-sim.line\n",
+                    "net probe-in <= touch-cup-sim.closed => motion.probe-input\n",
+                ])
+            elif args.probe_always is not None:
                 val = 1 if int(args.probe_always) != 0 else 0
                 hal_lines.append(f"setp motion.probe-input {val}\n")
             elif args.probe_z_le is not None:
@@ -611,6 +625,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--probe-z-le", type=float, default=None)
     ap.add_argument("--probe-x-le", type=float, default=None)
     ap.add_argument("--probe-always", type=int, default=None)
+    ap.add_argument("--touch-cup", metavar="JSON", help="touch switch with a cup in the chuck, see hal/touch_cup_sim.py")
     ap.add_argument("--stock-diameter", type=float, help="bar in the chuck, mm: estimate the spindle load")
     ap.add_argument("--stock-length", type=float, default=100.0)
     ap.add_argument("--stock-front", type=float, default=0.0, help="Z of the bar's front in program coordinates")
