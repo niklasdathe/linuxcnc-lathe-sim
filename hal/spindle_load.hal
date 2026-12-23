@@ -1,0 +1,34 @@
+# Load on the spindle motor of the Intui lathe (spindle_load.py), after sim_spindle_encoder.hal.
+# Original configuration (proprietary, see LICENSE).
+
+loadusr -Wn spindle-load [PYTHON_HAL]PYTHON [PYTHON_HAL](DIR)/spindle_load.py
+
+net x-machine joint.0.pos-fb => spindle-load.x
+net z-machine joint.1.pos-fb => spindle-load.z
+net load-vx   joint.0.vel-cmd => spindle-load.vx
+net load-vz   joint.1.vel-cmd => spindle-load.vz
+net load-tool-x motion.tooloffset.x => spindle-load.tool-x
+net load-tool-z motion.tooloffset.z => spindle-load.tool-z
+net motion-type motion.motion-type => spindle-load.motion-type
+net tool-number-s32 => spindle-load.tool
+net turret-machine-on => spindle-load.on
+
+# the speed the motor really holds: the ramped command less what the cut takes away
+loadrt sum2 names=spindle_slip
+addf spindle_slip servo-thread
+setp spindle_slip.gain1 -1
+unlinkp sim_spindle.velocity-cmd
+unlinkp spindle_mass.in
+net spindle-ramped-rpm => spindle_slip.in0 spindle-load.rpm
+net spindle-slip-rpm spindle-load.slip-rpm => spindle_slip.in1
+net spindle-actual-rpm spindle_slip.out => sim_spindle.velocity-cmd spindle_mass.in
+
+# G33 and G76 raise index-enable at the start of a pass; it can be shorter than a cycle of the component
+loadrt flipflop names=thread_latch
+addf thread_latch servo-thread
+net spindle-index-enable => thread_latch.set
+net thread-done spindle-load.thread-done => thread_latch.reset
+net threading thread_latch.out => spindle-load.threading
+
+# a tripped drive switches the machine off
+net spindle-drive-fault spindle-load.fault => spindle.0.amp-fault-in

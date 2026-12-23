@@ -6,3 +6,9 @@ net turret-locked  turret.locked  => pyvcp.locked
 net turret-moving  turret.moving  => pyvcp.moving
 net turret-faulted turret.faulted => pyvcp.faulted
 net turret-home    pyvcp.home     => turret.home
+
+net load-percent spindle-load.percent => pyvcp.load
+net load-torque  spindle-load.torque  => pyvcp.torque
+net spindle-drive-fault               => pyvcp.drive-fault
+net load-stock-d pyvcp.stock-diameter => spindle-load.stock-diameter
+net load-stock-l pyvcp.stock-length   => spindle-load.stock-length

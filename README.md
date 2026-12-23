@@ -39,8 +39,8 @@ FreeCAD files; see its `SOURCE.md`), with the tool tip at machine zero on the st
 
 `intui-lathe` is the owner's own machine ([IntuiLATHE](https://github.com/niklasdathe/IntuiLATHE)): StepperOnline A6
 servo (1500 W, 4.78 Nm at 3000 rpm) on a 1.5:1 belt, less 10 % for its oil seal (maker's manual), so 6.13 Nm at the spindle up to 2000 rpm and 1.28 kW from there to
-the chuck's 3500 rpm (5 % belt loss assumed). LinuxCNC limits only the speed; it does not model torque, so a program that
-overloads the spindle still runs here. IntuiCAM checks the torque. Travel is provisional, rapids and the spindle ramp
+the chuck's 3500 rpm (5 % belt loss assumed). LinuxCNC itself limits only the speed; the load on the motor is estimated
+here (see *Spindle load* below). Travel is provisional, rapids and the spindle ramp
 (2500 rpm/s) are assumed.
 
 ![Spindle torque and power limits](docs/images/intui-lathe-spindle.png)
@@ -80,6 +80,22 @@ Each machine provides 4 composable `.ini` targets built with LinuxCNC `#INCLUDE`
 - `*_gmoccapy.ini` - Gmoccapy lathe touchscreen UI
 - `*_headless.ini` - X11/OpenGL-free CI profile (`DISPLAY = dummy`)
 
+#### Spindle load
+
+`hal/spindle_load.py` keeps a turned profile of the bar in the chuck, takes away what the tool passes over and works out the
+torque with Kienzle's law. The motor holds its speed up to the rated torque for ever, trips the drive after a while above it, and
+loses speed above three times the rated torque. A tripped drive switches the machine off (`spindle.0.amp-fault-in`).
+
+![1.5 mm deep at 0.25 mm per turn: 233 % of what the motor holds](docs/images/issues/37/axis-overload.png)
+
+- **Give it a bar first**, otherwise the load stays 0: stock diameter and length in the AXIS panel, `[STOCK]` in the ini, or
+  `run_sim.py --stock-diameter 40 --stock-length 60`, whose JSON then has `spindle_load_peak_percent`. Every program start
+  puts in a new bar. X 0 of the program must be the spindle axis.
+- **Try it:** `nc_files/intui_lathe/overload_demo.ngc` on a D40 bar.
+- **Pins** for other screens: `spindle-load.percent`, `.torque`, `.rated`, `.overload` (trip counter, %), `.slip` (rpm lost), `.fault`.
+- **Not estimated:** threads, drills and wear. The material is C45 (`KC11`, `MC`). The time to trip is **assumed** (2 s at peak
+  torque); the maker's curve for this motor is not known here. After a trip, wait a second and switch the machine on again.
+
 ## HAL Architecture (`hal/`)
 
 | File | Responsibility |
@@ -88,6 +104,7 @@ Each machine provides 4 composable `.ini` targets built with LinuxCNC `#INCLUDE`
 | `sim_spindle_encoder.hal` | `limit2` inertia ramp, `sim_spindle` encoder (`revs`, `index-enable` for `G33`/`G76`), `near` at-speed (`rps` via `scale`) |
 | `manual_toolchange.hal` | Non-blocking QCTP handshake & `conv_sint_real` station float for Vismach |
 | `intui_turret.hal` | Intui lathe's turret: sequence (`intui_turret.py`), motor (`simple_tp`) and simulated mechanism (`intui_turret_sim.py`) |
+| `spindle_load.hal` | Intui lathe's motor load from the cut (`spindle_load.py`), drop of speed and drive fault |
 | `turret_6station.hal` | 6-station turret handshake & `conv_sint_real` station float |
 | `probe_sim.hal` | `motion.probe-input` signal hook for `G38.2` datum probing |
 | `trace.hal` | Servo-rate run trace (`sampler` + `halsampler`): X, Z, spindle revs, commanded rpm, speed, tool, program line, motion type, in-position; loaded by `run_sim.py --trace` only |
@@ -194,6 +211,7 @@ standard, a closed form, the LinuxCNC documentation, or a known implementation).
 | `test_motion.py` | final position = end point + G54 offset (G8 radius and G7 diameter); G2/G3 arc envelope = closed-form arc bounding box (5 arcs); a move 0.01 mm outside each soft limit is rejected and 0.01 mm inside passes; rest-to-rest time = `d/v+v/a` or `2*sqrt(d/a)` within 3 % + 15 ms | ISO 6983 / LinuxCNC G-code docs (G10 L2, G7, G2/G3, G18), closed forms |
 | `test_toolchange.py` | `T n M6` sequences: tool in spindle and `tool-station-real` follow the commanded order on manual QCTP and the 6-station turret | LinuxCNC G-code (T/M6) and iocontrol docs |
 | `test_intui_turret.py` | Intui turret: change times for 1 to 7 stations, order of the phases, one direction of turning, homing after power loss, every fault, pocket = station; the logic without LinuxCNC and the same live | IntuiLATHE `turret/calc.py` closed form and README; LinuxCNC iocontrol, motion and tool table docs; behaviour after a fault: regression only |
+| `test_spindle_load.py` | Torque of turning, facing, boring and parting; energy of a pass; depths the motor holds; rated curve; live: steady pass, trip, drop of speed, no load for threads or without stock, `run_sim.py` key | Kienzle's law, Sandvik power formula, Pappus, IntuiLATHE `design/README.md`, IntuiCAM profile; trip time: regression only |
 | `test_threading.py` | G33: dZ/drev = pitch within 1 % and total revs = travel/pitch; G76: pass count from the documented depth law `J*n^(1/R)` (+H spring passes), pitch within 2 % | LinuxCNC G33/G76 docs, ISO 68-1/261 |
 | `test_probe.py` | G38.2 contact: #5070=1, #5061/#5063 = trip point in work coordinates (runner HAL probe and repo `probe_sim.hal`); G7 radial result; G38.2 miss = error, G38.3 miss = no error and #5070=0, already tripped = error | LinuxCNC G38.x docs |
 | `test_runner_contract.py` | `run_sim.py`/`read_ini.py` JSON keys IntuiCAM deserialises, soft-limit flag, `run_headless.py` still works | IntuiCAM `linuxcnc_sim.rs` structs |

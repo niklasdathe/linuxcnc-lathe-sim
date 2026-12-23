@@ -27,13 +27,13 @@ addf sampler.0 servo-thread
 setp sampler.0.enable 0
 
 net x-machine   <= joint.0.pos-fb     => sampler.0.pin.0
-net trace-z     <= joint.1.pos-fb     => sampler.0.pin.1
+net z-machine   <= joint.1.pos-fb     => sampler.0.pin.1
 net spindle-revs                      => sampler.0.pin.2
 net spindle-cmd-rpm                   => sampler.0.pin.3
 net trace-vel   <= motion.current-vel => sampler.0.pin.4
 net tool-number-s32                   => sampler.0.pin.5
 net trace-line  <= motion.program-line => sampler.0.pin.6
-net trace-mtype <= motion.motion-type => sampler.0.pin.7
+net motion-type <= motion.motion-type => sampler.0.pin.7
 net trace-inpos <= motion.in-position => sampler.0.pin.8
 
 loadusr halsampler -c 0 -t [TRACE]FILE
