@@ -18,7 +18,7 @@ headless ini of each machine (plus the GUI inis, tool table, tool-change style).
 | `bench-linuxcnc` | `configs/bench_linuxcnc/` | `bench_linuxcnc_headless.ini` | -5 .. 100 | -300 .. 30 | 50 | 2500 | manual QCTP | no |
 | `modulathe-v2` | `configs/modulathe_v2/` | `modulathe_v2_headless.ini` | -5 .. 67 | -120 .. 280 | 50 | 2000 | manual QCTP | yes |
 | `haas-desktop-lathe` | `configs/desktop_turret/` | `desktop_turret_headless.ini` | -5 .. 63.58 | -54.85 .. 15 | 41.667 | 3000 | 6-station turret | yes |
-| `intui-lathe` | `configs/intui_lathe/` | `intui_lathe_headless.ini` | -27 .. 65 | -102 .. 168 | 100 | 3500 | 8-station turret | no |
+| `intui-lathe` | `configs/intui_lathe/` | `intui_lathe_headless.ini` | -35 .. 65 | -102 .. 151 | 100 | 3500 | 8-station turret | no |
 | `generic-fanuc` | `configs/generic_fanuc/` | `generic_fanuc_headless.ini` | -5 .. 160 | -500 .. 30 | 333.333 | 4000 | manual QCTP | no |
 
 All five use `trivkins coordinates=XZ`, metric units, 500 mm/s^2 acceleration, and ISO 841
