@@ -17,4 +17,24 @@
       <button><halpin>"home"</halpin><text>"Home turret"</text><font>("Helvetica",12)</font></button>
     </vbox>
   </labelframe>
+  <labelframe text="Spindle load">
+    <font>("Helvetica",12)</font>
+    <vbox>
+      <relief>FLAT</relief><bd>4</bd>
+      <bar><halpin>"load"</halpin><min_>0</min_><max_>300</max_><format>"3.0f"</format><canvas_width>170</canvas_width>
+        <bar_height>24</bar_height><bgcolor>"grey"</bgcolor>
+        <range1>(0,100,"green")</range1><range2>(101,300,"orange")</range2><range3>(301,302,"red")</range3></bar>
+      <label><text>"% of what the motor holds"</text><font>("Helvetica",10)</font></label>
+      <hbox><label><text>"Torque Nm"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+        <number><halpin>"torque"</halpin><format>"4.1f"</format><font>("Helvetica",16)</font><width>5</width></number></hbox>
+      <hbox><label><text>"Drive fault"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+        <led><halpin>"drive-fault"</halpin><size>20</size><on_color>"red"</on_color><off_color>"grey"</off_color></led></hbox>
+      <hbox><label><text>"Stock dia."</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+        <spinbox><halpin>"stock-diameter"</halpin><min_>0</min_><max_>100</max_><initval>0</initval><resolution>1</resolution>
+          <format>"3.0f"</format><font>("Helvetica",12)</font><width>5</width></spinbox></hbox>
+      <hbox><label><text>"Stock length"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+        <spinbox><halpin>"stock-length"</halpin><min_>0</min_><max_>200</max_><initval>100</initval><resolution>1</resolution>
+          <format>"3.0f"</format><font>("Helvetica",12)</font><width>5</width></spinbox></hbox>
+    </vbox>
+  </labelframe>
 </pyvcp>

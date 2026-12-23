@@ -15,6 +15,7 @@ HALUI = halui
 HALFILE = ../../hal/core_xz_lathe.hal
 HALFILE = ../../hal/sim_spindle_encoder.hal
 HALFILE = ../../hal/intui_turret.hal
+HALFILE = ../../hal/spindle_load.hal
 HALFILE = ../../hal/probe_sim.hal
 
 [TRAJ]
@@ -107,3 +108,29 @@ START_DEGREES = 0
 [SPINDLE_SIM]
 RAMP_RPM_PER_S = 2500.0
 FILTER_GAIN = 0.15
+
+# Spindle motor and drive for the load estimate (hal/spindle_load.py), at the spindle.
+[SPINDLE_LOAD]
+# IntuiCAM MachineProfile::intui_lathe: 4.78 Nm less 10 % for the oil seal, belt 1.5:1, 5 % belt loss (assumed)
+RATED_NM = 6.13
+BASE_RPM = 2000
+# maker's datasheet: 14.34 Nm peak against 4.78 Nm rated
+PEAK_RATIO = 3.0
+# assumed: seconds at peak torque until the drive trips. The drive's manual (10.5.2) allows peak torque
+# for seconds only; its curve for this motor is not read here.
+OVERLOAD_S = 2.0
+# kg m2, chuck, shaft, pulley and rotor: calculated in IntuiLATHE
+INERTIA = 0.0068
+# assumed: longest edge of an insert in the cut
+EDGE_MM = 6.0
+# C45: group 2 of VDI 3323, as in IntuiCAM (ISCAR catalogue, page 1112)
+KC11 = 1500
+MC = 0.22
+# blades of tool.tbl: tool number:width in mm
+GROOVE_TOOLS = 7:3.0
+
+# Bar in the chuck, in program coordinates (Z 0 = finished face). DIAMETER = 0: no stock, no load.
+[STOCK]
+DIAMETER = 0
+LENGTH = 100
+FRONT = 0
