@@ -2,7 +2,8 @@
 # Values equal the IntuiCAM MachineProfile "intui-lathe". Machine zero = tool tip on the spindle
 # axis 100 mm in front of the jaw face (front of the longest part held in the chuck alone, D100 x 100).
 # The jaw face, 84 mm from the spindle nose, is at Z -100.
-# Travel: IntuiLATHE layout of 2026-12-22 (X tip -27 .. 65, tool plane 82 .. 352 from the nose = Z -102 .. 168),
+# Travel: IntuiLATHE layout of 2026-12-23 (X tip -35 .. 65, tool plane 82 .. 335 from the nose = Z -102 .. 151; drills
+# in the axial bores stand on the spindle axis at X -32),
 # provisional. Rapid 6 m/min and 500 mm/s^2: assumed, the axis motors are not sized yet.
 # Spindle: StepperOnline A6 1.5 kW servo, belt 1.5:1; 3500 rpm is the chuck's limit (seller's figure).
 # Original LinuxCNC config assembly (proprietary, see LICENSE).
@@ -28,14 +29,14 @@ MAX_LINEAR_ACCELERATION = 500.000
 MAX_FORWARD_VELOCITY = 3500.000
 
 [AXIS_X]
-MIN_LIMIT = -27.000000
+MIN_LIMIT = -35.000000
 MAX_LIMIT = 65.000000
 MAX_VELOCITY = 100.000000
 MAX_ACCELERATION = 500.000
 
 [JOINT_0]
 TYPE = LINEAR
-MIN_LIMIT = -27.000000
+MIN_LIMIT = -35.000000
 MAX_LIMIT = 65.000000
 MAX_VELOCITY = 100.000000
 MAX_ACCELERATION = 500.000
@@ -49,14 +50,14 @@ HOME_SEQUENCE = 0
 
 [AXIS_Z]
 MIN_LIMIT = -102.000000
-MAX_LIMIT = 168.000000
+MAX_LIMIT = 151.000000
 MAX_VELOCITY = 100.000000
 MAX_ACCELERATION = 500.000
 
 [JOINT_1]
 TYPE = LINEAR
 MIN_LIMIT = -102.000000
-MAX_LIMIT = 168.000000
+MAX_LIMIT = 151.000000
 MAX_VELOCITY = 100.000000
 MAX_ACCELERATION = 500.000
 FERROR = 50.0
