@@ -29,8 +29,8 @@ INTUICAM_PROFILE = {
     "bench-linuxcnc": (-5.0, 100.0, -300.0, 30.0, 50.0, 500.0, 50.0, 2500.0),
     "modulathe-v2": (-5.0, 67.0, -120.0, 280.0, 50.0, 500.0, 50.0, 2000.0),
     "haas-desktop-lathe": (-5.0, 63.58, -54.85, 15.0, 41.666667, 500.0, 41.666667, 3000.0),
-    # IntuiCAM `MachineProfile::intui_lathe()`: travel from the IntuiLATHE layout, 3500 rpm chuck limit
-    "intui-lathe": (-35.0, 65.0, -102.0, 151.0, 100.0, 500.0, 100.0, 3500.0),
+    # IntuiCAM `MachineProfile::intui_lathe()`: travel, rapids and accelerations of IntuiLATHE mechanics/design/motion.json, 3500 rpm chuck limit
+    "intui-lathe": (-35.0, 65.0, -97.5, 160.5, 166.666667, 2000.0, 166.666667, 3500.0),
     "generic-fanuc": (-5.0, 160.0, -500.0, 30.0, 333.333333, 500.0, 333.333333, 4000.0),
 }
 
@@ -134,6 +134,18 @@ def test_ini_expands_and_inivar_matches_machine_inc(ini, lcnc, tmp_path):
         assert machine == expected[("EMC", "MACHINE")]
 
 
+@pytest.mark.parametrize("ini", sorted(glob.glob(os.path.join(REPO, "configs", "*", "*_axis.ini"))), ids=os.path.basename)
+def test_program_opened_at_start_uses_tools_of_the_machine(ini):
+    # Reference: LinuxCNC docs, "Tool Compensation": a T word without an entry in the tool table is an error; INI docs: of two equal
+    # entries the first counts. AXIS showed this error at start when the Intui lathe got its own tool set.
+    folder = os.path.dirname(ini)
+    with open(os.path.join(folder, _flat(ini)[("DISPLAY", "OPEN_FILE")][0]), encoding="utf-8") as fh:
+        used = set(re.findall(r"\bT(\d+)", re.sub(r";.*|\(.*?\)", "", fh.read())))
+    with open(os.path.join(folder, "tool.tbl"), encoding="utf-8") as fh:
+        table = set(re.findall(r"^\s*T(\d+)", fh.read(), re.M))
+    assert used and used <= table
+
+
 def test_modulathe_v2_tool_table_matches_paulimot_set():
     # Reference: IntuiCAM's default ModuLathe v2 library (`ToolLibrary::paulimot_12mm()`
     # T1..T9 and `paulimot_12mm_with_drills()` T10..T16) and `Program::linuxcnc_tool_table()`
@@ -175,3 +187,21 @@ def test_modulathe_v2_tool_table_matches_paulimot_set():
         assert got_d == pytest.approx(exp_d, abs=1e-6), f"T{t} D mismatch: {got_d} vs {exp_d}"
         assert got_q == exp_q, f"T{t} Q mismatch: {got_q} vs {exp_q}"
 
+
+
+def test_intui_lathe_tool_table_is_its_own_set():
+    # Reference: IntuiLATHE mechanics/params/tools.yaml 0.2.1: `stations` is the order round the disc (T3, T7, T1, T5, free, T6, T4, T8);
+    # a swap part has its own number and stands in the station of the tool it replaces. D and Q as IntuiCAM posts them (D = 2 x nose
+    # radius, orientation 2 outside, 3 inside, 0 on the axis); RE 0.4 of DCMT070204 and CCMT060204 is ISO 1832's "04".
+    order = [3, 7, 1, 5, None, 6, 4, 8]
+    swaps = {6: range(11, 17), 8: range(21, 25), 4: range(31, 32)}
+    want = {t: n + 1 for n, t in enumerate(order) if t}
+    want |= {new: want[old] for old, news in swaps.items() for new in news}
+    got = {}
+    with open(os.path.join(REPO, MACHINES["intui-lathe"]["tool_table"]), encoding="utf-8") as fh:
+        for line in fh:
+            words = {tok[0]: float(tok[1:]) for tok in line.split(";", 1)[0].split()}
+            got[int(words["T"])] = (int(words["P"]), words["D"], int(words["Q"]))
+    assert {t: p for t, (p, _, _) in got.items()} == want
+    assert all(p % 2 == (1 if t in (1, 3, 4, 31) else 0) for t, (p, _, _) in got.items()), "outside tools stand in the odd stations"
+    assert got[1][1:] == (0.8, 2) and got[7][1:] == (0.8, 3) and got[6][1:] == (0.0, 0) and got[8][2] == 3

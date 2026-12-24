@@ -2,7 +2,7 @@
 
 Reference for the mechanism and its times: IntuiLATHE `mechanics/turret` (README, "How a tool
 change works", and `calc.times()`): unclamp and lift, turn in one direction, reverse to clamp;
-6.5 s to the next station, 9.2 s for seven, ramps not counted. There is no built turret to
+7.0 s to the next station, 9.9 s for seven, ramps not counted. There is no built turret to
 measure, so what happens after a fault has no outside reference and is a regression test.
 """
 
@@ -28,7 +28,7 @@ DT = 0.002
 
 def closed_form_s(steps: int) -> float:
     """IntuiLATHE `turret/calc.py` times(): loosen, turn, reverse fast, clamp slowly."""
-    lift, spring, lead, ratio = 2.8, 0.530, 5.0, 120.0
+    lift, spring, lead, ratio = 2.8, 0.530, 5.0, 128.0
     fast, slow = 2000.0 / ratio / 60.0, 300.0 / ratio / 60.0  # turns of the worm wheel per second
     return ((lift + spring) / lead + steps / 8.0 + (lift + 0.4 * spring) / lead) / fast + 0.6 * spring / lead / slow
 
@@ -36,7 +36,7 @@ def closed_form_s(steps: int) -> float:
 class Rig:
     """Sequence and mechanism on a motor that follows at constant speed (no LinuxCNC)."""
 
-    def __init__(self, **start):
+    def __init__(self, wait=True, **start):
         self.seq = it.TurretSequence(CFG)
         self.mech = TurretMechanism(CFG, **start)
         self.i = SimpleNamespace(on=False, prepare=False, change=False, home=False, pocket=0, x=60.0, station=0, seated=False, motor_pos=0.0)
@@ -45,7 +45,16 @@ class Rig:
         self.angles: list[float] = []
         self.step()
         self.i.on = True
+        if wait:
+            self.power_up()
+
+    def power_up(self) -> float:
+        """Steps until the turret is at rest after the machine was switched on; returns the seconds."""
+        t0 = self.t
         self.step()
+        while self.seq.out.state in it.MOVING:
+            self.step()
+        return self.t - t0
 
     def step(self) -> None:
         o = self.seq.out
@@ -81,7 +90,7 @@ class Rig:
 
 @pytest.mark.parametrize("steps", range(1, 8))
 def test_change_times_and_sequence(steps):
-    # Reference: IntuiLATHE turret/calc.py times(); its README states 6.5 s and 9.2 s.
+    # Reference: IntuiLATHE turret/calc.py times(); its README states 7.0 s and 9.9 s.
     rig = Rig(station=3)
     took = rig.request((3 - 1 + steps) % 8 + 1)
     assert rig.done and rig.seq.out.fault == it.OK
@@ -94,8 +103,8 @@ def test_change_times_and_sequence(steps):
 
 def test_closed_form_gives_the_published_times():
     # Reference: IntuiLATHE mechanics/turret/README.md, "Tool change".
-    assert closed_form_s(1) == pytest.approx(6.5, abs=0.05)
-    assert closed_form_s(7) == pytest.approx(9.2, abs=0.05)
+    assert closed_form_s(1) == pytest.approx(7.0, abs=0.05)
+    assert closed_form_s(7) == pytest.approx(9.9, abs=0.05)
 
 
 def test_station_already_in_place_does_not_move():
@@ -134,6 +143,58 @@ def test_mechanical_faults_stop_and_are_recovered_by_homing(inject, fault):
     assert rig.done and rig.mech.station == 4 and rig.mech.seated and rig.seq.out.fault == it.OK
 
 
+def test_power_up_tightens_once():
+    # Reference: IntuiLATHE turret/calc.py tighten_once(): spring travel over the lead times the ratio = 13.6 motor turns, 2.7 s at 300 rpm.
+    rig = Rig(wait=False)
+    took = rig.power_up()
+    assert rig.i.motor_pos == pytest.approx(-0.530 / 5.0 * 128.0) and rig.states[-2:] == [it.TIGHTEN, it.LOCKED]
+    assert took == pytest.approx(0.530 / 5.0 * 128.0 / 300.0 * 60.0, abs=it.SETTLE_S + 0.02)
+    at = rig.i.motor_pos
+    rig.i.on = False
+    rig.step()
+    rig.i.on = True
+    assert rig.power_up() < 0.1 and rig.i.motor_pos == at, "tightened again without a power-up"
+
+
+@pytest.mark.parametrize("left", [0.05, 0.2, 0.31])
+def test_power_cut_while_clamping(left):
+    # Reference: IntuiLATHE issue 72 and PR 94: a half relaxed spring looks seated; after power-up it is tightened before a cut.
+    rig = Rig()
+    rig.request(3, until=lambda r: r.seq.out.state == it.CLAMP and r.mech.nut <= left)
+    assert 0.0 < rig.mech.nut <= left and rig.mech.seated and rig.mech.clamp < 1.0
+    again = Rig(wait=False, station=rig.mech.station, relaxed=rig.mech.nut)  # everything the machine knew is gone
+    again.step()
+    assert again.seq.hold_motion and again.mech.clamp < 1.0
+    while again.seq.out.state in it.MOVING:
+        assert again.seq.hold_motion
+        again.step()
+    assert again.seq.locked and again.mech.clamp == pytest.approx(1.0) and again.mech.station == 3
+
+
+def test_requests_during_the_power_up_move_are_answered_after_it():
+    # Reference: LinuxCNC iocontrol: tool-change stays on until tool-changed.
+    rig = Rig(wait=False)
+    rig.step()
+    assert rig.seq.out.state == it.TIGHTEN
+    rig.i.change, rig.i.pocket = True, 4
+    for _ in range(int(20.0 / DT)):
+        rig.step()
+        if rig.seq.out.changed:
+            break
+    assert rig.seq.out.changed and rig.mech.station == 4 and rig.mech.clamp == pytest.approx(1.0)
+
+
+def test_machine_off_during_the_power_up_move():
+    # Regression test: no outside reference. The disc never left its seat, so it is tightened again without homing.
+    rig = Rig(wait=False)
+    rig.step()
+    rig.i.on = False
+    rig.step()
+    assert rig.seq.out.state == it.UNKNOWN and not rig.seq.out.motor_enable and not rig.seq.messages
+    rig.i.on = True
+    assert rig.power_up() > 2.0 and rig.seq.locked
+
+
 def test_disc_that_does_not_turn_while_homing():
     rig = Rig(lifted=True)
     rig.mech.jam = True
@@ -159,13 +220,14 @@ def test_refused_before_moving():
     # Reference: IntuiLATHE requirement R10 (parts up to D100, radius 50) and eight stations.
     rig = Rig()
     assert CFG.safe_x > 50.0
+    at = rig.i.motor_pos
     rig.i.x = 50.0
     rig.request(2)
     assert rig.seq.out.fault == it.X_NOT_SAFE and rig.seq.locked and not rig.done
     rig.i.x = 60.0
     rig.request(9)
     assert rig.seq.out.fault == it.NO_STATION and rig.seq.locked and not rig.done
-    assert rig.i.motor_pos == 0.0 and rig.mech.station == 1
+    assert rig.i.motor_pos == at and rig.mech.station == 1
 
 
 @pytest.mark.parametrize("what, fault", [("on", it.INTERRUPTED), ("change", it.INTERRUPTED), ("x", it.X_NOT_SAFE)])
@@ -202,12 +264,12 @@ def spans(r, signal):
 
 def test_live_change_times(sim):
     # Reference: IntuiLATHE turret/calc.py times(); LinuxCNC iocontrol: tool-change stays on until tool-changed.
-    r = sim("intui-lathe", HEAD + "T2 M6\nT1 M6\nM2\n", signals=(*SIGNALS, "iocontrol.0.tool-number"))
+    r = sim("intui-lathe", HEAD + "T7 M6\nT3 M6\nM2\n", signals=(*SIGNALS, "iocontrol.0.tool-number"))
     assert r["ok"], r["errors"]
-    assert r["tools_seen"] == [2, 1]
+    assert r["tools_seen"] == [7, 3]
     # each tool counts as changed only once its station is at the work
     tools, at = (r["series"]["sig"][n] for n in ("iocontrol.0.tool-number", "turret-sim.station"))
-    assert [at[tools.index(t)] for t in (2, 1)] == [2, 1]
+    assert [at[tools.index(t)] for t in (7, 3)] == [2, 1]
     moving = [(s, d) for s, d in spans(r, "turret.state") if s in it.MOVING]
     assert [s for s, _ in moving] == [it.LIFT, it.TURN, it.REVERSE, it.CLAMP] * 2
     for steps, part in ((1, moving[:4]), (7, moving[4:])):
@@ -227,15 +289,18 @@ def test_live_tool_table_pocket_is_the_station(sim, tmp_path):
 
 
 @pytest.mark.parametrize("prog, pins, fault, text", [
-    ("G0 X30\nT2 M6\nG0 X10\nM2\n", {}, it.X_NOT_SAFE, "turns only from 52 mm"),
+    ("G0 X30\nT7 M6\nG0 X10\nM2\n", {}, it.X_NOT_SAFE, "turns only from 52 mm"),
     ("T9 M6\nG0 X10\nM2\n", {}, it.NO_STATION, "pocket 9"),
-    ("T2 M6\nG0 X10\nM2\n", {"turret-sim.jam": "1"}, it.NOT_LIFTED, "did not lift"),
-    ("T2 M6\nG0 X10\nM2\n", {"turret-sim.slip": "2"}, it.WRONG_STATION, "station 4 instead of 2"),
-    ("T2 M6\nG0 X10\nM2\n", {"turret-sim.chip": "0.4"}, it.NOT_SEATED, "not seated"),
+    ("T7 M6\nG0 X10\nM2\n", {"turret-sim.jam": "1"}, it.NOT_LIFTED, "did not lift"),
+    ("T7 M6\nG0 X10\nM2\n", {"turret-sim.slip": "2"}, it.WRONG_STATION, "station 4 instead of 2"),
+    ("T7 M6\nG0 X10\nM2\n", {"turret-sim.chip": "0.4"}, it.NOT_SEATED, "not seated"),
 ], ids=["x-not-safe", "no-station", "jam", "slip", "chip"])
-def test_live_fault_ends_the_program(sim, prog, pins, fault, text):
+def test_live_fault_ends_the_program(sim, prog, pins, fault, text, tmp_path):
     # Reference: LinuxCNC iocontrol: without tool-changed M6 does not finish; abort ends the program.
-    r = sim("intui-lathe", HEAD + prog, signals=SIGNALS, pins=pins, timeout=20.0)
+    tbl = tmp_path / "tool.tbl"  # the lathe's own table and a tool in a station that does not exist
+    with open(os.path.join(REPO, MACHINES["intui-lathe"]["tool_table"]), encoding="utf-8") as fh:
+        tbl.write_text(fh.read() + "T9 P9 D0.4 Q2\n", encoding="utf-8")
+    r = sim("intui-lathe", HEAD + prog, signals=SIGNALS, pins=pins, timeout=20.0, tool_table=str(tbl))
     assert not r["ok"] and len(r["errors"]) == 1 and text in r["errors"][0], r["errors"]
     assert r["series"]["sig"]["turret.fault"][-1] == fault
     assert r["tools_seen"] == []
@@ -245,7 +310,7 @@ def test_live_fault_ends_the_program(sim, prog, pins, fault, text):
 def test_live_homing_after_power_loss(sim):
     # Reference: LinuxCNC motion docs: feed-inhibit holds G-code motion; the machine starts at
     # X 0 here, so X 60 comes from a joint homed there.
-    r = sim("intui-lathe", "G21 G18 G90 G54 G8\nT3 M6\nG0 X55\nM2\n", signals=SIGNALS,
+    r = sim("intui-lathe", "G21 G18 G90 G54 G8\nT1 M6\nG0 X55\nM2\n", signals=SIGNALS,
             ini_set={("TURRET_SIM", "START_LIFTED"): "1", ("TURRET_SIM", "START_DEGREES"): "20",
                      ("JOINT_0", "HOME"): "60", ("JOINT_0", "HOME_OFFSET"): "60"})
     assert r["ok"], r["errors"]
@@ -253,6 +318,25 @@ def test_live_homing_after_power_loss(sim):
     states = [s for s, _ in spans(r, "turret.state")]
     assert states[:3] == [it.UNLOCKED, it.SEARCH, it.REVERSE]
     assert r["series"]["sig"]["turret-sim.station"][-1] == 3 and r["final"][0] == pytest.approx(55.0, abs=0.01)
+
+
+def test_live_swap_part_keeps_its_station(sim):
+    # Reference: IntuiLATHE params/tools.yaml: drill T11 takes the place of T6 (station 6), so the disc stays where it is.
+    r = sim("intui-lathe", HEAD + "T6 M6\nT11 M6\nM2\n", signals=SIGNALS)
+    assert r["ok"], r["errors"]
+    assert r["tools_seen"] == [6, 11] and r["series"]["sig"]["turret-sim.station"][-1] == 6
+    assert [s for s, _ in spans(r, "turret.state") if s == it.LIFT] == [it.LIFT]
+
+
+def test_live_power_up_tightens_before_motion(sim):
+    # Reference: IntuiLATHE mechanics/turret/README.md: tightened once after power-up, 14 motor turns, 2.7 s, before a cut.
+    r = sim("intui-lathe", "G21 G18 G90 G54 G8\nG0 X5\nM2\n", signals=(*SIGNALS, "turret-sim.clamp"), wait_turret=False,
+            ini_set={("TURRET_SIM", "START_RELAXED"): "0.265"})
+    assert r["ok"], r["errors"]
+    clamp, x = r["series"]["sig"]["turret-sim.clamp"], r["series"]["x"]
+    assert clamp[-1] == pytest.approx(1.0) and x[-1] == pytest.approx(5.0, abs=0.01)
+    first = next(n for n, v in enumerate(x) if v > 0.01)
+    assert clamp[first] == pytest.approx(1.0), "X moved before the disc was clamped"
 
 
 def test_registry_and_config_name_eight_stations():
