@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Read the ModuLathe v2 group transforms back from Vismach (closed-loop phase C1).
+"""Read a machine's group transforms back from Vismach (closed-loop phase C1).
 
 Original program (proprietary, see LICENSE). It is the reference IntuiCAM's machine twin is
 checked against: LinuxCNC's own `vismach.py` scene classes (`HalTranslate`, `HalRotate`,
 `Translate`, `Scale`, `Rotate`, `Capture`, `invert`) build the scene of
-`vismach/modulathe_v2_gui.py` and traverse it on a real OpenGL matrix stack (Mesa through
+`vismach/modulathe_v2_gui.py` (or, with `--machine intui-lathe`, `vismach/intui_lathe_gui.py`) and traverse it on a real OpenGL matrix stack (Mesa through
 GLFW, a hidden window on the X display). Nothing of LinuxCNC is copied: `vismach.py` is
 loaded from the LinuxCNC tree given on the command line (`--vismach`, or
 `$LINUXCNC_DIR/lib/python/vismach.py`) and run as it is.
@@ -13,7 +13,7 @@ Only the GUI modules `vismach.py` imports at the top (`rs274.OpenGLTk`, `glnav`,
 `hal` when no LinuxCNC build is on the path) are replaced by empty stand-ins; the scene
 classes do not use them. The HAL component is a dict holding the pin values.
 
-Markers: three corners of the axis-aligned box of one part per group (`Head`,
+Markers: three corners of the axis-aligned box of one part per group (ModuLathe: `Head`,
 `TailstockPlate`, `ShaftKey4x4`, `MiddlePlate`, `Toolpost60`, `TopPlate`), taken from the
 STL file the scene loads, are placed in that group's frame as `Translate([Capture()])`
 nodes. Each pose sets the pins, traverses the scene from an identity model-view matrix and
@@ -43,18 +43,28 @@ import sys
 import types
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MODEL_DIR = os.path.join(ROOT, "vismach", "models", "modulathe_v2")
 
-# (marker group, STL file stem) — parts whose box is bounded by plane faces, so the STL
-# box is the exact box.
-MARKER_PARTS = [
-    ("static", "Head"),
-    ("tailstock", "TailstockPlate"),
-    ("spindle", "ShaftKey4x4"),
-    ("carriage_z", "MiddlePlate"),
-    ("cross_slide_x", "Toolpost60"),
-    ("cross_slide_x", "TopPlate"),
-]
+# Scene and models, and per machine (marker group, STL file stem): parts whose box is bounded by plane
+# faces, so the STL box is the exact box.
+MACHINES = {
+    "modulathe-v2": ("modulathe_v2", [
+        ("static", "Head"),
+        ("tailstock", "TailstockPlate"),
+        ("spindle", "ShaftKey4x4"),
+        ("carriage_z", "MiddlePlate"),
+        ("cross_slide_x", "Toolpost60"),
+        ("cross_slide_x", "TopPlate"),
+    ]),
+    "intui-lathe": ("intui_lathe", [
+        ("static", "z_shoulder"),
+        ("tailstock", "tailstock"),
+        ("spindle", "chuck_jaw_1"),
+        ("carriage_z", "x_shoulder"),
+        ("cross_slide_x", "x_lip"),
+        ("turret_disc", "turret_disc"),
+        ("turret_tools", "station_1"),
+    ]),
+}
 # Box corners per part: for each axis "min" or "max".
 CORNERS = [("min", "min", "min"), ("max", "max", "max"), ("min", "max", "max")]
 
@@ -63,6 +73,8 @@ CORNERS = [("min", "min", "min"), ("max", "max", "max"), ("min", "max", "max")]
 # from the travel too.
 X_GRID = [-5.0, 29.0, 63.0, 97.0, 131.0]
 Z_GRID = [-385.0, -252.0, -118.0, 15.0]
+# (angle, lift) of the simulated turret, only read by the Intui lathe's scene
+TURRET = [(0.0, 0.0), (45.0, 0.0), (112.5, 2.8), (270.0, 0.0), (315.0, 2.8), (20.0, 1.4)]
 SPINDLE_REVS = [0.0, 0.125, 0.3, 0.5, 1.75, -0.2, 2.6, 0.0625, 3.9, -1.33]
 
 
@@ -115,9 +127,9 @@ def load_vismach(path):
     return module
 
 
-def load_scene_module():
-    path = os.path.join(ROOT, "vismach", "modulathe_v2_gui.py")
-    spec = importlib.util.spec_from_file_location("modulathe_v2_gui", path)
+def load_scene_module(name):
+    path = os.path.join(ROOT, "vismach", name + "_gui.py")
+    spec = importlib.util.spec_from_file_location(name + "_gui", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -181,6 +193,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     default_vismach = os.path.join(os.environ.get("LINUXCNC_DIR", ""), "lib", "python", "vismach.py")
     ap.add_argument("--vismach", default=default_vismach, help="LinuxCNC's lib/python/vismach.py")
+    ap.add_argument("--machine", default="modulathe-v2", choices=sorted(MACHINES))
     ap.add_argument("--linuxcnc-commit", default="", help="recorded in the output")
     ap.add_argument("--trace", help="run_sim.py --trace CSV (.csv or .csv.gz)")
     ap.add_argument("--trace-name", help="name recorded for the trace (default: file name)")
@@ -195,12 +208,14 @@ def main():
     vismach = load_vismach(args.vismach)
     from OpenGL.GL import GL_MODELVIEW, GL_RENDERER, GL_VERSION, glGetString, glLoadIdentity, glMatrixMode
 
-    scene = load_scene_module()
+    name, marker_parts = MACHINES[args.machine]
+    model_dir = os.path.join(ROOT, "vismach", "models", name)
+    scene = load_scene_module(name)
 
     markers = []
     nodes = {}
-    for group, stem in MARKER_PARTS:
-        lo, hi = stl_box(os.path.join(MODEL_DIR, group, stem + ".stl"))
+    for group, stem in marker_parts:
+        lo, hi = stl_box(os.path.join(model_dir, group, stem + ".stl"))
         for corner in CORNERS:
             point = [lo[j] if corner[j] == "min" else hi[j] for j in range(3)]
             capture = vismach.Capture()
@@ -216,7 +231,7 @@ def main():
                 }
             )
 
-    comp = {"x_pos": 0.0, "z_pos": 0.0, "spindle_rev": 0.0, "tool_station": 0.0}
+    comp = {"x_pos": 0.0, "z_pos": 0.0, "spindle_rev": 0.0, "tool_station": 0.0, "turret_angle": 0.0, "turret_lift": 0.0}
     if isinstance(getattr(sys.modules["hal"], "component", None), type) and issubclass(
         sys.modules["hal"].component, dict
     ):
@@ -251,7 +266,7 @@ def main():
         "gl_renderer": glGetString(GL_RENDERER).decode(),
         "gl_version": glGetString(GL_VERSION).decode(),
         "python": platform.python_version(),
-        "scene": "vismach/modulathe_v2_gui.py",
+        "scene": f"vismach/{name}_gui.py",
         "stock_stickout_mm": scene.STOCK_STICKOUT,
         "frame": "LinuxCNC machine frame (the scene's work capture), mm",
         "markers": [{k: v for k, v in mk.items() if k != "capture"} for mk in markers],
@@ -263,6 +278,9 @@ def main():
             for z in Z_GRID:
                 revs = SPINDLE_REVS[i % len(SPINDLE_REVS)]
                 pose = {"kind": "grid", "x_pos": x, "z_pos": z, "spindle_rev": revs, "tool_station": 1.0}
+                if args.machine == "intui-lathe":
+                    pose["turret_angle"], pose["turret_lift"] = TURRET[i % len(TURRET)]
+                    comp.update(turret_angle=pose["turret_angle"], turret_lift=pose["turret_lift"])
                 pose.update(evaluate(x, z, revs, 1.0))
                 out["poses"].append(pose)
                 i += 1
