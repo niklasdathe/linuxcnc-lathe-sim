@@ -50,7 +50,8 @@ def test_the_turning_tool_reaches_the_tip_and_the_disc_has_its_size():
     axis = MANIFEST["turret"]["index_axis_x"]
     assert axis == 90.0
     r = max(((x - axis) ** 2 + y * y) ** 0.5 for x, y, _ in vertices("turret_disc", "turret_disc"))
-    assert r == pytest.approx(73.0, abs=0.12)  # the flat ends of its set screws stand 0.1 proud
+    # Reference: IntuiLATHE mechanics/params/turret.yaml, slot lug_r 80 and lug_v -24: the outer corner of a lug
+    assert r == pytest.approx((80.0**2 + 24.0**2) ** 0.5, abs=0.12)
     assert sorted(t for t in MANIFEST["turret"]["stations"] if t) == [1, 3, 4, 5, 6, 7, 8]
     # Files stand with station 1 at the work. T1 sits in station k: its corner is on the circle of the tips,
     # (k - 1) * 45 degrees further round, in the plane z = 0
@@ -64,7 +65,7 @@ def test_the_turning_tool_reaches_the_tip_and_the_disc_has_its_size():
 
 
 def test_the_machine_is_as_wide_as_the_design_says():
-    # the screen is swung out in the model; folded in, it stays inside the 794 mm
+    # the screen is swung out in the model; folded in, it is the 793 mm of the design
     z = [z for p in MANIFEST["parts"] if not p["part"].startswith(("display", "hand_wheel", "stop_button"))
          for _, _, z in vertices(p["group"], p["part"])]
-    assert max(z) - min(z) == pytest.approx(794.0, abs=1.0)  # IntuiLATHE requirement R20
+    assert max(z) - min(z) == pytest.approx(793.0, abs=1.0)  # Reference: IntuiLATHE mechanics/design/README.md, length of the machine
