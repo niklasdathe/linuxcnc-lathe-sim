@@ -37,8 +37,7 @@ def vismach_py():
     return os.path.join(d, "lib", "python", "vismach.py") if d else None
 
 
-@pytest.fixture(scope="module")
-def poses(tmp_path_factory):
+def read_back(tmp_path_factory, *args):
     path = vismach_py()
     if not path or not os.path.isfile(path):
         pytest.skip("no vismach.py: set LINUXCNC_DIR or VISMACH_PY")
@@ -49,14 +48,24 @@ def poses(tmp_path_factory):
     except ImportError:
         pytest.skip("PyOpenGL is not installed")
     out = tmp_path_factory.mktemp("vismach") / "poses.json"
-    trace = os.path.join(REF, "01_facing_and_od_turn_g64p0.001.trace.csv.gz")
     subprocess.run(
         [sys.executable, os.path.join(REPO, "runner", "vismach_poses.py"), "--vismach", path,
-         "--trace", trace, "--rows", "10", "--out", str(out)],
+         *args, "--out", str(out)],
         check=True, timeout=600,
     )
     with open(out, encoding="utf-8") as f:
         return json.load(f)
+
+
+@pytest.fixture(scope="module")
+def poses(tmp_path_factory):
+    trace = os.path.join(REF, "01_facing_and_od_turn_g64p0.001.trace.csv.gz")
+    return read_back(tmp_path_factory, "--trace", trace, "--rows", "10")
+
+
+@pytest.fixture(scope="module")
+def intui(tmp_path_factory):
+    return read_back(tmp_path_factory, "--machine", "intui-lathe")
 
 
 def close(a, b, tol=TOL):
@@ -92,3 +101,40 @@ def test_groups_move_as_the_scene_declares(poses):
                 deg = abs(360.0 * p["spindle_rev"])
                 tol += math.radians(deg * 2.0**-24) * math.hypot(x0, y0)
             assert close(got, want, tol), (m["name"], p["x_pos"], p["z_pos"], p["spindle_rev"], got, want)
+
+
+# The Intui lathe. Reference: IntuiLATHE mechanics/turret (index axis parallel to Z, the tip 90 mm from it,
+# eight stations of 45 degrees, station 2 follows station 1 by a negative turn about +Z, lift 2.8 mm
+# towards the chuck) and configs/intui_lathe/machine.inc (jaw face 100 mm behind machine zero).
+INDEX_AXIS_X = 90.0
+
+
+def test_intui_tool_tip_is_the_machine_position(intui):
+    assert len(intui["poses"]) == 20
+    for p in intui["poses"]:
+        assert close(p["tooltip"], [p["x_pos"], 0.0, p["z_pos"]]), p
+
+
+def test_intui_groups_move_as_the_machine_does(intui):
+    assert intui["stock_stickout_mm"] == 100.0
+    turned = 0
+    for m in intui["markers"]:
+        x0, y0, z0 = m["stl_point"]
+        for p in intui["poses"]:
+            g, X, Z = m["group"], p["x_pos"], p["z_pos"]
+            if g in ("static", "tailstock"):
+                want = [x0, y0, z0 - 100.0]
+            elif g == "carriage_z":
+                want = [x0, y0, z0 + Z]
+            elif g == "cross_slide_x":
+                want = [x0 + X, y0, z0 + Z]
+            elif g == "spindle":
+                a = 2.0 * math.pi * p["spindle_rev"]
+                want = [x0 * math.cos(a) - y0 * math.sin(a), x0 * math.sin(a) + y0 * math.cos(a), z0 - 100.0]
+            else:
+                a, r = -math.radians(p["turret_angle"]), x0 - INDEX_AXIS_X
+                want = [X + INDEX_AXIS_X + r * math.cos(a) - y0 * math.sin(a), r * math.sin(a) + y0 * math.cos(a),
+                        z0 + Z - p["turret_lift"]]
+                turned += 1
+            assert close(p["markers"][m["name"]], want, 2e-3), (m["name"], p, want)
+    assert turned >= 80

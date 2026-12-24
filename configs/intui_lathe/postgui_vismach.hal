@@ -1,0 +1,9 @@
+# Launch the Vismach 3D model of the Intui lathe after GUI startup.
+# Original configuration (proprietary, see LICENSE).
+loadusr -Wn intui_lathe_gui python3 ../../vismach/intui_lathe_gui.py
+
+net j0-pos       => intui_lathe_gui.x_pos
+net j1-pos       => intui_lathe_gui.z_pos
+net spindle-revs => intui_lathe_gui.spindle_rev
+net turret-angle turret-sim.angle => intui_lathe_gui.turret_angle
+net turret-lift  turret-sim.lift  => intui_lathe_gui.turret_lift
