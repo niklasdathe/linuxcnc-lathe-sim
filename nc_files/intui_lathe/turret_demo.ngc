@@ -1,0 +1,40 @@
+;Turret demo for the Intui lathe: C45 bar D40, front face at Z0, tools of the lathe's own set
+;X is a radius (G8). Every change first moves X to machine 60, clear of the chuck
+G21 G18 G40 G49 G80 G90 G8 G94 G54
+G53 G0 X60
+T1 M6 G43 (outside turning, station 3)
+G97 S1000 M3
+G95 F0.2
+G0 X21 Z0
+G1 X-0.5
+G0 X19.5 Z2
+G1 Z-25
+G0 X21
+G0 Z5
+G53 G0 X60
+T5 M6 G43 (centre drill, station 4)
+S1500 M3
+G95 F0.05
+G0 Z5
+G0 X0
+G1 Z-4
+G0 Z5
+G53 G0 X60
+T6 M6 G43 (drill 10.2 mm, station 6)
+S800 M3
+G95 F0.1
+G0 Z5
+G0 X0
+G1 Z-20
+G0 Z5
+G53 G0 X60
+T3 M6 G43 (grooving, station 1)
+S800 M3
+G95 F0.05
+G0 Z-15
+G0 X21
+G1 X17
+G0 X25
+G53 G0 X60
+M5
+M2

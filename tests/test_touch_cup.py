@@ -64,7 +64,7 @@ def test_g38_2_stops_at_the_cup(lcnc, tmp_path):
     # 0.25, so it touches radius 13 where the controller shows 13.25. 60 mm/min and a few ms of polling: 0.01 mm
     cfg = tmp_path / "cup.json"
     cfg.write_text(json.dumps({"cup": CUP, "zero": [0, -40], "tools": {"1": {"x": 0.25, "z": 0, "shape": ["outside"]}}}))
-    ngc = "G21 G18 G90 G94 G8 G54\nT1 M6\nG49\nG0 X16 Z3\nG1 Z-3 F300\nG38.2 X12 F60\n(DEBUG, PROBE_RESULT #5061 #5063 #5070)\nG0 X16\nM2\n"
+    ngc = "G21 G18 G90 G94 G8 G54\nG53 G0 X60\nT1 M6\nG49\nG0 X16 Z3\nG1 Z-3 F300\nG38.2 X12 F60\n(DEBUG, PROBE_RESULT #5061 #5063 #5070)\nG0 X16\nM2\n"
     res = run_sim_cli(lcnc, "intui-lathe", ngc, tmp_path, "--touch-cup", str(cfg), g54=(0.0, -40.0))
     assert res["ok"], res
     x, z, ok = last_debug_numbers(res["messages"])

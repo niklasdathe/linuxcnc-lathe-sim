@@ -1,10 +1,10 @@
 # Machine limits & HAL bindings for the Intui lathe (niklasdathe/IntuiLATHE), 8-station turret.
 # Values equal the IntuiCAM MachineProfile "intui-lathe". Machine zero = tool tip on the spindle
 # axis 100 mm in front of the jaw face (front of the longest part held in the chuck alone, D100 x 100).
-# The jaw face, 84 mm from the spindle nose, is at Z -100.
-# Travel: IntuiLATHE layout of 2026-12-23 (X tip -35 .. 65, tool plane 82 .. 335 from the nose = Z -102 .. 151; drills
-# in the axial bores stand on the spindle axis at X -32),
-# provisional. Rapid 6 m/min and 500 mm/s^2: assumed, the axis motors are not sized yet.
+# The jaw face, 74.5 mm from the spindle nose (chuck Paulimot 4031: body 55, jaws 19.5), is at Z -100.
+# Travel, rapids, accelerations and spindle ramp: IntuiLATHE mechanics/design/motion.json, calculated there against the
+# chosen motors and screws, nothing is measured. X tip -35 .. 65 (drills in the axial bores stand on the spindle axis at X -32),
+# tool plane 77 .. 335 from the nose. Rapid 10 m/min, 2 m/s^2.
 # Spindle: StepperOnline A6 1.5 kW servo, belt 1.5:1; 3500 rpm is the chuck's limit (seller's figure).
 # Original LinuxCNC config assembly (proprietary, see LICENSE).
 
@@ -21,9 +21,9 @@ HALFILE = ../../hal/probe_sim.hal
 
 [TRAJ]
 DEFAULT_LINEAR_VELOCITY = 50.000000
-MAX_LINEAR_VELOCITY = 100.000000
-DEFAULT_LINEAR_ACCELERATION = 500.000
-MAX_LINEAR_ACCELERATION = 500.000
+MAX_LINEAR_VELOCITY = 166.666667
+DEFAULT_LINEAR_ACCELERATION = 2000.000
+MAX_LINEAR_ACCELERATION = 2000.000
 
 [SPINDLE_0]
 MAX_FORWARD_VELOCITY = 3500.000
@@ -31,15 +31,15 @@ MAX_FORWARD_VELOCITY = 3500.000
 [AXIS_X]
 MIN_LIMIT = -35.000000
 MAX_LIMIT = 65.000000
-MAX_VELOCITY = 100.000000
-MAX_ACCELERATION = 500.000
+MAX_VELOCITY = 166.666667
+MAX_ACCELERATION = 2000.000
 
 [JOINT_0]
 TYPE = LINEAR
 MIN_LIMIT = -35.000000
 MAX_LIMIT = 65.000000
-MAX_VELOCITY = 100.000000
-MAX_ACCELERATION = 500.000
+MAX_VELOCITY = 166.666667
+MAX_ACCELERATION = 2000.000
 FERROR = 50.0
 MIN_FERROR = 10.0
 HOME = 0.0
@@ -49,17 +49,17 @@ HOME_LATCH_VEL = 0.0
 HOME_SEQUENCE = 0
 
 [AXIS_Z]
-MIN_LIMIT = -102.000000
-MAX_LIMIT = 151.000000
-MAX_VELOCITY = 100.000000
-MAX_ACCELERATION = 500.000
+MIN_LIMIT = -97.500000
+MAX_LIMIT = 160.500000
+MAX_VELOCITY = 166.666667
+MAX_ACCELERATION = 2000.000
 
 [JOINT_1]
 TYPE = LINEAR
-MIN_LIMIT = -102.000000
-MAX_LIMIT = 151.000000
-MAX_VELOCITY = 100.000000
-MAX_ACCELERATION = 500.000
+MIN_LIMIT = -97.500000
+MAX_LIMIT = 160.500000
+MAX_VELOCITY = 166.666667
+MAX_ACCELERATION = 2000.000
 FERROR = 50.0
 MIN_FERROR = 10.0
 HOME = 0.0
@@ -74,7 +74,7 @@ HOME_SEQUENCE = 0
 PYTHON = python3
 DIR = ../../hal
 
-# Turret sequence (hal/intui_turret.py). Values from IntuiLATHE mechanics/params/turret.yaml at 7d21d03,
+# Turret sequence (hal/intui_turret.py). Values from IntuiLATHE mechanics/params/turret.yaml 0.2.0,
 # calculated or read there, nothing is measured. Lengths in mm.
 [TURRET]
 STATIONS = 8
@@ -82,8 +82,8 @@ LIFT = 2.8
 # the disc spring (DIN 2093, 63 x 31 x 3.5) at the 8000 N clamp force: mechanics/turret/calc.py spring_travel()
 SPRING_TRAVEL = 0.530
 SCREW_LEAD = 5.0
-# timing belt 45:15, worm 40:1
-MOTOR_RATIO = 120.0
+# timing belt 48:15, worm 40:1
+MOTOR_RATIO = 128.0
 FAST_RPM = 2000.0
 CLAMP_RPM = 300.0
 CLAMP_SHARE = 0.6
@@ -101,13 +101,14 @@ SAFE_X = 52.0
 START_STATION = 1
 START_LIFTED = 0
 START_DEGREES = 0
+# mm of the disc spring (SPRING_TRAVEL) that are relaxed: a power loss while the disc was being clamped
+START_RELAXED = 0
 
 # Simulated spindle dynamics (read by hal/sim_spindle_encoder.hal).
-# Ramp: assumed 2500 rpm/s. The motor's continuous 6.13 Nm at the spindle would turn 0.0068 kg m2
-# (chuck, shaft, pulley, rotor) plus a D100 x 100 steel bar (0.0077 kg m2) up at about 4000 rpm/s
-# (calculated); the rest is reserve for friction and the drive's braking resistor.
+# Ramp: IntuiLATHE mechanics/design/motion.json. The motor keeps it all day at every speed up to 3500 rpm with
+# a D100 x 100 steel bar (0.0077 kg m2) and 15 % friction (assumed).
 [SPINDLE_SIM]
-RAMP_RPM_PER_S = 2500.0
+RAMP_RPM_PER_S = 2000.0
 FILTER_GAIN = 0.15
 
 # Spindle motor and drive for the load estimate (hal/spindle_load.py), at the spindle.
@@ -120,15 +121,15 @@ PEAK_RATIO = 3.0
 # assumed: seconds at peak torque until the drive trips. The drive's manual (10.5.2) allows peak torque
 # for seconds only; its curve for this motor is not read here.
 OVERLOAD_S = 2.0
-# kg m2, chuck, shaft, pulley and rotor: calculated in IntuiLATHE
-INERTIA = 0.0068
+# kg m2, chuck, shaft and rotor: calculated in IntuiLATHE (design/spindle_drive.json)
+INERTIA = 0.0063
 # assumed: longest edge of an insert in the cut
 EDGE_MM = 6.0
 # C45: group 2 of VDI 3323, as in IntuiCAM (ISCAR catalogue, page 1112)
 KC11 = 1500
 MC = 0.22
 # blades of tool.tbl: tool number:width in mm
-GROOVE_TOOLS = 7:3.0
+GROOVE_TOOLS = 3:2.0
 
 # Bar in the chuck, in program coordinates (Z 0 = finished face). DIAMETER = 0: no stock, no load.
 [STOCK]

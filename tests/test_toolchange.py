@@ -7,6 +7,7 @@ import pytest
 from conftest import MACHINES
 
 SEQ = [1, 4, 2, 6, 3, 5, 1, 6]
+OWN_SEQ = {"intui-lathe": [1, 4, 7, 6, 3, 5, 1, 6]}  # its own tool set has no T2
 
 
 def _collapse(values):
@@ -25,12 +26,13 @@ def test_tool_changes_follow_commanded_sequence(sim, machine):
     # Expected sequence is the commanded one; tool-station-real is the float station the
     # Vismach model reads (conv_sint_real of tool-number).
     # X 60 first: the Intui lathe's turret turns only clear of the largest part.
-    prog = "G21 G18 G90 G54 G8\nG0 X60\n" + "".join(f"T{t} M6\nG4 P0.15\n" for t in SEQ) + "M2\n"
+    seq = OWN_SEQ.get(machine, SEQ)
+    prog = "G21 G18 G90 G54 G8\nG0 X60\n" + "".join(f"T{t} M6\nG4 P0.15\n" for t in seq) + "M2\n"
     r = sim(machine, prog, signals=("tool-station-real",))
     assert r["ok"], r["errors"]
-    assert r["tools_seen"] == _collapse(SEQ)
-    assert _collapse(r["series"]["sig"]["tool-station-real"]) == _collapse(SEQ)
-    assert r["series"]["sig"]["tool-station-real"][-1] == float(SEQ[-1])
+    assert r["tools_seen"] == _collapse(seq)
+    assert _collapse(r["series"]["sig"]["tool-station-real"]) == _collapse(seq)
+    assert r["series"]["sig"]["tool-station-real"][-1] == float(seq[-1])
 
 
 def test_turret_station_float_visits_every_station():
