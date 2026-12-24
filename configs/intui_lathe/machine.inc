@@ -153,10 +153,10 @@ OVERLOAD_S = 2.0
 INERTIA = 0.0063
 # assumed: longest edge of an insert in the cut
 EDGE_MM = 6.0
-# C45: group 2 of VDI 3323, as in IntuiCAM (ISCAR catalogue, page 1112)
+# C45: group 2 of VDI 3323, as in IntuiCAM (ISCAR catalogue, page 1112). Other bars: run_sim.py --stock-kc11, --stock-mc
 KC11 = 1500
 MC = 0.22
-# blades of tool.tbl: tool number:width in mm
+# blades of tool.tbl: tool number:width in mm. Another tool table: run_sim.py --blades
 GROOVE_TOOLS = 3:2.0
 
 # Bar in the chuck, in program coordinates (Z 0 = finished face). DIAMETER = 0: no stock, no load.
