@@ -37,11 +37,10 @@ and the turning tool are simulation choices, not from the ModuLathe drawings
 
 import glob
 import os
-import struct
+import sys
 
 import hal
 from vismach import (
-    AsciiSTL,
     Box,
     Capture,
     Collection,
@@ -57,6 +56,10 @@ from vismach import (
 )
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+from stl_scene import load_stl  # noqa: E402
+
 MODEL_DIR = os.path.join(HERE, "models", "modulathe_v2")
 
 STOCK_STICKOUT = 40.0  # mm from jaw face to stock front face (machine Z = 0)
@@ -64,20 +67,6 @@ GRIP_LENGTH = 24.0  # mm of stock inside the jaws
 STOCK_RADIUS = 15.0  # mm, the jaws' inner step radius (chuck_jaw_1 x_min)
 TOOLPOST_FACE_X = 20.0  # Toolpost60's -X face at pose zero
 TOOLPOST_TOP_Y = 20.0  # Toolpost60's top face at pose zero (-Y up)
-
-
-def load_stl(path):
-    """Read a binary STL and hand it to Vismach's AsciiSTL (which only parses ASCII)."""
-    with open(path, "rb") as f:
-        data = f.read()
-    (count,) = struct.unpack_from("<I", data, 80)
-    lines = []
-    for i in range(count):
-        vals = struct.unpack_from("<12f", data, 84 + 50 * i)
-        lines.append("facet normal %f %f %f" % vals[0:3])
-        for k in range(3):
-            lines.append("vertex %f %f %f" % vals[3 + 3 * k : 6 + 3 * k])
-    return AsciiSTL(data="\n".join(lines))
 
 
 def load_group(group, colors, default, extra=()):
