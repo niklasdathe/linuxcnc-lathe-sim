@@ -58,7 +58,7 @@ disc: the drill is changed by hand, and the program has to stop for it (IntuiCAM
 
 The GUI inis open the machine in Vismach: 69 parts exported from the lathe's own CAD (`vismach/models/intui_lathe/`, see its
 `SOURCE.md` for how to export it again). Slides, spindle and turret follow LinuxCNC; the disc lifts and turns with the simulated
-turret. The bar and the tailstock's place are fixed, and the lid is hidden (`VISMACH_LID=1` shows it). `manifest.json` lists the
+turret. The bar is fixed, the tailstock stands where its position input says, and the lid is hidden (`VISMACH_LID=1` shows it). `manifest.json` lists the
 moving groups for other programs, such as IntuiCAM. `machines.json` names the folder under `meshes`. Tried with AXIS; the
 QtDragon and Gmoccapy inis load the same model but were not started.
 
@@ -117,6 +117,17 @@ loses speed above three times the rated torque. A tripped drive switches the mac
 - **Not estimated:** threads, drills and wear. The material is C45 (`KC11`, `MC`). The time to trip is **assumed** (2 s at peak
   torque); the maker's curve for this motor is not known here. After a trip, wait a second and switch the machine on again.
 
+### Tailstock of the Intui lathe
+
+It is slid along its rail by hand and has no sensor, so its place is an input: `tailstock.position`, the front of its head on the
+scale of the rail in mm from the spindle nose (190 to 440, parked at 440), and `tailstock.quill`, how far the quill stands out
+(4 to 32). In AXIS both are fields of the side panel. `hal/tailstock.py` works out the room left to the turret and switches the
+machine off when the turret disc meets the quill or the head, or the X slide the column. The tools and the work are not checked.
+The runners do what the operator does: at each `M0` they put it where the program's comments say
+(`SLIDE THE TAILSTOCK TO 244. ON ITS SCALE`, as IntuiCAM posts them) and report the least room as `tailstock_room_mm`.
+
+![A shaft in the tailstock: parked, at 244, and 15 mm too near](docs/images/tailstock-place.png)
+
 ## HAL Architecture (`hal/`)
 
 | File | Responsibility |
@@ -125,6 +136,7 @@ loses speed above three times the rated torque. A tripped drive switches the mac
 | `sim_spindle_encoder.hal` | `limit2` inertia ramp, `sim_spindle` encoder (`revs`, `index-enable` for `G33`/`G76`), `near` at-speed (`rps` via `scale`) |
 | `manual_toolchange.hal` | Non-blocking QCTP handshake & `conv_sint_real` station float for Vismach |
 | `intui_turret.hal` | Intui lathe's turret: sequence (`intui_turret.py`), motor (`simple_tp`) and simulated mechanism (`intui_turret_sim.py`) |
+| `tailstock.hal` | Intui lathe's tailstock (`tailstock.py`): its position as an input, off when the turret meets it |
 | `spindle_load.hal` | Intui lathe's motor load from the cut (`spindle_load.py`), drop of speed and drive fault |
 | `turret_6station.hal` | 6-station turret handshake & `conv_sint_real` station float |
 | `probe_sim.hal` | `motion.probe-input` signal hook for `G38.2` datum probing |
@@ -233,6 +245,7 @@ standard, a closed form, the LinuxCNC documentation, or a known implementation).
 | `test_motion.py` | final position = end point + G54 offset (G8 radius and G7 diameter); G2/G3 arc envelope = closed-form arc bounding box (5 arcs); a move 0.01 mm outside each soft limit is rejected and 0.01 mm inside passes; rest-to-rest time = `d/v+v/a` or `2*sqrt(d/a)` within 3 % + 15 ms | ISO 6983 / LinuxCNC G-code docs (G10 L2, G7, G2/G3, G18), closed forms |
 | `test_toolchange.py` | `T n M6` sequences: tool in spindle and `tool-station-real` follow the commanded order on manual QCTP and the 6-station turret | LinuxCNC G-code (T/M6) and iocontrol docs |
 | `test_intui_turret.py` | Intui turret: change times for 1 to 7 stations, order of the phases, one direction of turning, homing after power loss, every fault, pocket = station; the logic without LinuxCNC and the same live | IntuiLATHE `turret/calc.py` closed form and README; LinuxCNC iocontrol, motion and tool table docs; behaviour after a fault: regression only |
+| `test_tailstock.py` | Tailstock: sizes, room to turret and slide, orders at the stops; live: off when the turret meets it, the stops move it | the lathe's solids (`vismach/models/intui_lathe`), closed form, LinuxCNC motion docs |
 | `test_spindle_load.py` | Torque of turning, facing, boring and parting; energy of a pass; depths the motor holds; rated curve; live: steady pass, trip, drop of speed, no load for threads or without stock, `run_sim.py` key | Kienzle's law, Sandvik power formula, Pappus, IntuiLATHE `design/README.md`, IntuiCAM profile; trip time: regression only |
 | `test_threading.py` | G33: dZ/drev = pitch within 1 % and total revs = travel/pitch; G76: pass count from the documented depth law `J*n^(1/R)` (+H spring passes), pitch within 2 % | LinuxCNC G33/G76 docs, ISO 68-1/261 |
 | `test_touch_cup.py` | The simulated cup closes where flat tools of known shape touch it (closed form), and `G38.2` stops there in LinuxCNC | plane geometry; LinuxCNC G38.x docs |
