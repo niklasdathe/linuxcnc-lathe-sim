@@ -36,7 +36,7 @@ import sys
 import tempfile
 import time
 
-from run_headless import launch_env, lcnc_python, stage_headless_ini
+from run_headless import launch_env, lcnc_python, stage_headless_ini, wait_for_turret
 from run_trace import TRACE_DEPTH, convert_raw_trace, servo_period_s
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -436,6 +436,7 @@ def run_driver(cfg_path: str) -> int:
             drain_errors(e, errors, linuxcnc, messages)
 
         if not errors:
+            wait_for_turret()
             if want_trace:
                 set_trace_enable(True)
             c.auto(linuxcnc.AUTO_RUN, 0)
