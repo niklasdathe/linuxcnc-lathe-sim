@@ -17,6 +17,22 @@
       <button><halpin>"home"</halpin><text>"Home turret"</text><font>("Helvetica",12)</font></button>
     </vbox>
   </labelframe>
+  <labelframe text="Tailstock">
+    <font>("Helvetica",12)</font>
+    <vbox>
+      <relief>FLAT</relief><bd>4</bd>
+      <hbox><label><text>"On its scale"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+        <spinbox><halpin>"tailstock-position"</halpin><min_>190</min_><max_>440</max_><initval>440</initval><resolution>1</resolution>
+          <format>"3.0f"</format><font>("Helvetica",12)</font><width>5</width></spinbox></hbox>
+      <hbox><label><text>"Quill out"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+        <spinbox><halpin>"tailstock-quill"</halpin><min_>4</min_><max_>32</max_><initval>4</initval><resolution>1</resolution>
+          <format>"3.0f"</format><font>("Helvetica",12)</font><width>5</width></spinbox></hbox>
+      <hbox><label><text>"Room mm"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+        <number><halpin>"tailstock-room"</halpin><format>"4.0f"</format><font>("Helvetica",16)</font><width>5</width></number></hbox>
+      <hbox><label><text>"Hit"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+        <led><halpin>"tailstock-hit"</halpin><size>20</size><on_color>"red"</on_color><off_color>"grey"</off_color></led></hbox>
+    </vbox>
+  </labelframe>
   <labelframe text="Spindle load">
     <font>("Helvetica",12)</font>
     <vbox>
