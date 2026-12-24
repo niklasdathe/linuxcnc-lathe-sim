@@ -20,7 +20,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "runner"))
 
-from run_headless import launch_env, lcnc_python, stage_headless_ini  # noqa: E402
+from run_headless import launch_env, lcnc_python, stage_headless_ini, wait_for_turret  # noqa: E402
 
 
 def run_session(
@@ -36,13 +36,14 @@ def run_session(
     trip: tuple[str, float] | None = None,
     ini_set: dict[tuple[str, str], str] | None = None,
     pins: dict[str, str] | None = None,
+    wait_turret: bool = True,
 ) -> dict:
     """Run `ngc_text` on `ini` and return the measured result dict.
 
     `trip=("z", -60.0)` sets HAL signal `probe-in` to 1 once machine Z <= -60 (the repo's
     `probe_sim.hal` leaves `probe-in` to be driven externally); `("x", v)` likewise for X.
     `ini_set` replaces ini values of this run, `pins` are set (`setp`) before the machine is
-    switched on.
+    switched on. `wait_turret=False` starts the program without waiting for the Intui turret's power-up move.
     Series keys: t, x, z (machine mm), vel (mm/s), sig (name -> list).
     """
     lcnc_dir = os.path.abspath(lcnc_dir)
@@ -79,6 +80,7 @@ def run_session(
                     "signals": list(signals),
                     "trip": trip,
                     "pins": pins or {},
+                    "wait_for_turret": wait_turret,
                     "result": result,
                 },
                 fh,
@@ -240,6 +242,8 @@ def driver(cfg_path: str) -> int:
             c.wait_complete(5.0)
             drain()
         if not errors:
+            if cfg["wait_for_turret"]:
+                wait_for_turret()
             c.auto(linuxcnc.AUTO_RUN, 0)
             start = time.monotonic()
             deadline = start + float(cfg["timeout"])

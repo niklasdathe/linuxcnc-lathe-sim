@@ -22,6 +22,21 @@ import tempfile
 import time
 
 
+def wait_for_turret(timeout: float = 10.0) -> None:
+    """Wait until the Intui lathe's turret has been tightened after power-up (`hal/intui_turret.py`; it
+    holds motion until then), so that a program's time does not include it. No effect on other machines."""
+    import hal  # noqa: PLC0415
+
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        try:
+            if hal.get_value("turret.state") != 0 and not hal.get_value("turret.moving"):
+                return
+        except Exception:  # noqa: BLE001  no such pin: another machine
+            return
+        time.sleep(0.02)
+
+
 def launch_env() -> dict[str, str]:
     """Environment for the `linuxcnc` launcher: no `DISPLAY`; fallback RTAPI UID when root.
 
@@ -305,6 +320,7 @@ def run_driver(cfg_path: str) -> int:
         s.poll()
         poll_errors()
         if not errors:
+            wait_for_turret()
             c.auto(linuxcnc.AUTO_RUN, 0)
             saw_active = False
             was_paused = False
