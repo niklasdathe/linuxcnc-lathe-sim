@@ -18,15 +18,15 @@ headless ini of each machine (plus the GUI inis, tool table, tool-change style).
 | `bench-linuxcnc` | `configs/bench_linuxcnc/` | `bench_linuxcnc_headless.ini` | -5 .. 100 | -300 .. 30 | 50 | 2500 | manual QCTP | no |
 | `modulathe-v2` | `configs/modulathe_v2/` | `modulathe_v2_headless.ini` | -5 .. 67 | -120 .. 280 | 50 | 2000 | manual QCTP | yes |
 | `haas-desktop-lathe` | `configs/desktop_turret/` | `desktop_turret_headless.ini` | -5 .. 63.58 | -54.85 .. 15 | 41.667 | 3000 | 6-station turret | yes |
-| `intui-lathe` | `configs/intui_lathe/` | `intui_lathe_headless.ini` | -35 .. 65 | -97.5 .. 160.5 | 166.667 | 3500 | 8-station turret | no |
+| `intui-lathe` | `configs/intui_lathe/` | `intui_lathe_headless.ini` | -35 .. 65 | -97.5 .. 160.5 | 166.667 | 3500 | 8-station turret | yes |
 | `generic-fanuc` | `configs/generic_fanuc/` | `generic_fanuc_headless.ini` | -5 .. 160 | -500 .. 30 | 333.333 | 4000 | manual QCTP | no |
 
 All five use `trivkins coordinates=XZ`, metric units, 500 mm/s^2 acceleration (Intui lathe: 2000), and ISO 841
 axes (Z along the spindle, X radial). The limits, velocities, accelerations and spindle
 speeds equal IntuiCAM's built-in machine profiles key by key (IntuiCAM's `linuxcnc_sim.rs` checks them against `generate_sim_ini`) (checked by
-`tests/test_inis.py::test_profile_matches_intuicam_values`). `bench_linuxcnc`,
-`generic_fanuc` and `intui_lathe` have headless, AXIS, QtDragon and Gmoccapy inis but no Vismach model
-(a ModuLathe model would be misleading for them); `modulathe_v2` and `desktop_turret`
+`tests/test_inis.py::test_profile_matches_intuicam_values`). `bench_linuxcnc` and
+`generic_fanuc` have headless, AXIS, QtDragon and Gmoccapy inis but no Vismach model
+(a ModuLathe model would be misleading for them); `modulathe_v2`, `desktop_turret` and `intui_lathe`
 show the 3D Vismach model. The ModuLathe v2 model is the full ModuLathe assembly (109 STL parts in
 `vismach/models/modulathe_v2/<group>/`, exported by IntuiCAM from the MIT ModuLathe
 FreeCAD files; see its `SOURCE.md`), with the tool tip at machine zero on the stock's front face.
@@ -51,6 +51,16 @@ disc: the drill is changed by hand, and the program has to stop for it (IntuiCAM
 ![Spindle torque and power limits](docs/images/intui-lathe-spindle.png)
 
 ![Four tools of the lathe's own set in AXIS](docs/images/issues/43/axis-own-tools.png)
+
+#### 3D model
+
+![AXIS and the Intui lathe in Vismach after T3 M6](docs/images/intui-lathe-axis-vismach.png)
+
+The GUI inis open the machine in Vismach: 68 parts exported from the lathe's own CAD (`vismach/models/intui_lathe/`, see its
+`SOURCE.md` for how to export it again). Slides, spindle and turret follow LinuxCNC; the disc lifts and turns with the simulated
+turret. The bar and the tailstock's place are fixed, and the lid is hidden (`VISMACH_LID=1` shows it). `manifest.json` lists the
+moving groups for other programs, such as IntuiCAM. `machines.json` names the folder under `meshes`. Tried with AXIS; the
+QtDragon and Gmoccapy inis load the same model but were not started.
 
 #### Turret
 
@@ -83,7 +93,7 @@ Notes:
 - AXIS inis load `nc_files/01_facing_and_od_turn.ngc` on start (`OPEN_FILE`), the Intui lathe
   `nc_files/intui_lathe/turret_demo.ngc`, which uses its own tools.
 - Vismach camera: `VISMACH_SIZE`, `VISMACH_LAT`, `VISMACH_LON` environment variables override the
-  defaults (ModuLathe v2: 600, 30, 20, a view from above); the spindle is drawn horizontally with the chuck on the left.
+  defaults (ModuLathe v2: 600, 30, 20, a view from above; Intui lathe: 560, 20, 0); the spindle is drawn horizontally with the chuck on the left.
 
 Each machine provides 4 composable `.ini` targets built with LinuxCNC `#INCLUDE`:
 - `*_axis.ini` - stock LinuxCNC AXIS GUI (+ Vismach 3D model where available)
@@ -181,7 +191,7 @@ cuts 90° corners by about 25 µm; with `G64 P0.001` every sample stays within 2
 (`tests/test_trace.py`).
 
 **Vismach pose read-back** (closed-loop phase C1). `runner/vismach_poses.py` runs LinuxCNC's own
-`vismach.py` scene classes on the ModuLathe v2 scene (no GUI; a hidden OpenGL window through
+`vismach.py` scene classes on the ModuLathe v2 scene, or with `--machine intui-lathe` on the Intui lathe (no GUI; a hidden OpenGL window through
 GLFW or GLUT) and writes, for a 5 × 4 grid over the soft limits and for sampled rows of a trace,
 where the tool tip and three corners of one part per group end up in the machine frame.
 IntuiCAM drives its machine twin from the same rows and must agree within 0.01 mm.
@@ -229,6 +239,8 @@ standard, a closed form, the LinuxCNC documentation, or a known implementation).
 | `test_probe.py` | G38.2 contact: #5070=1, #5061/#5063 = trip point in work coordinates (runner HAL probe and repo `probe_sim.hal`); G7 radial result; G38.2 miss = error, G38.3 miss = no error and #5070=0, already tripped = error | LinuxCNC G38.x docs |
 | `test_runner_contract.py` | `run_sim.py`/`read_ini.py` JSON keys IntuiCAM deserialises, soft-limit flag, `run_headless.py` still works | IntuiCAM `linuxcnc_sim.rs` structs |
 | `test_trace.py` | trace format and gap counting; canonical arcs, corners and tool offsets against closed forms; recorded traces replayed against recorded rs274 canon (no LinuxCNC needed); live: rs274 output equals the recorded canon, every sample of the six programs with `G64 P0.001` within 2 µm of the canonical path and every corner passed within 2 µm, no dropped samples, rows = machine time; plain `G64` (no P) misses corners by > 20 µm, measured live | rs274 canonical path (NIST IR 6556 canonical functions), LinuxCNC `G64 P` docs, closed forms |
+| `test_vismach_poses.py` | The Vismach scenes of the ModuLathe and the Intui lathe put tool tip, slides, spindle and turret where the axis positions say | closed-form transforms, LinuxCNC's own `vismach.py` |
+| `test_intui_model.py` | Intui lathe's meshes: every file listed and triangle counts right, chuck and jaws on the spindle axis, tool tip at the reference, disc size, machine width | sizes in IntuiLATHE's `mechanics/params/` and requirement R20 |
 | `test_intuicam_programs.py` | three IntuiCAM-posted programs (`nc_files/intuicam/`) run clean, no soft-limit error, tool order = program `T` words, X/Z envelope within stock/part bounds | IntuiCAM output; bounds in `nc_files/intuicam/SOURCE.md` |
 
 ## License
