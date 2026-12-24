@@ -113,7 +113,8 @@ HEAD_L = 70.0
 COLUMN = 36.0
 # what rides on the X slide, from the tool plane (vismach/models/intui_lathe: turret_disc, x_lip)
 INDEX_X = 90.0
-DISC_D = 146.0
+# 146, and 80 from the index axis to the lugs behind the outside tools (IntuiLATHE turret.yaml slot.lug_r)
+DISC_D = 160.0
 DISC_FRONT = 8.0
 DISC_BACK = 38.0
 SLIDE_FRONT = 40.0

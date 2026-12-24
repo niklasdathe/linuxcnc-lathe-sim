@@ -249,16 +249,14 @@ def driver(cfg_path: str) -> int:
             start = time.monotonic()
             deadline = start + float(cfg["timeout"])
             saw_active = False
-            was_paused = False
             while True:
                 sample()
                 drain()
                 paused = bool(s.paused or s.interp_state == linuxcnc.INTERP_PAUSED)
-                if paused and not was_paused:
+                if operator.new_stop(paused, s.current_line):
                     pauses += 1
                     operator.at_stop()
                     c.auto(linuxcnc.AUTO_RESUME)
-                was_paused = paused
                 if s.interp_state != linuxcnc.INTERP_IDLE or s.exec_state != linuxcnc.EXEC_DONE or s.queue > 0:
                     saw_active = True
                 idle = s.interp_state == linuxcnc.INTERP_IDLE and not paused and s.queue == 0

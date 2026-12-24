@@ -8,6 +8,7 @@ in [TAILSTOCK] of machine.inc; closed-form distances of circles and lengths; Lin
 
 from __future__ import annotations
 
+import math
 import os
 import sys
 
@@ -15,6 +16,7 @@ import pytest
 
 from conftest import REPO
 from helpers import read_inc_values
+from run_headless import Operator
 from test_intui_model import MANIFEST, vertices
 
 sys.path.insert(0, os.path.join(REPO, "hal"))
@@ -51,8 +53,32 @@ def test_sizes_are_those_of_the_solids():
     assert MANIFEST["turret"]["index_axis_x"] == T.index_x
     disc = [p for p in vertices("turret_disc", "turret_disc") if (p[0] - T.index_x) ** 2 + p[1] ** 2 > 65.0**2]
     assert span(disc, 2) == pytest.approx((T.disc_front, T.disc_back), abs=0.05)
+    # its lugs behind the shanks are flat towards the spindle axis, the furthest it reaches at a working station
+    assert T.disc_d / 2.0 == pytest.approx(max(reach(k) for k in range(8)), abs=0.05)
     assert span(lip, 0)[0] == pytest.approx(T.index_x - T.slide_reach, abs=0.01)
     assert span(lip, 2) == pytest.approx((T.slide_front, T.slide_back), abs=0.01)
+
+
+def reach(station: int) -> float:
+    """How far the disc reaches from the index axis towards a quill 35 wide, with a station at work."""
+    turn = math.radians(MANIFEST["turret"]["station_deg"] * station)
+    out = 0.0
+    for px, py, _ in vertices("turret_disc", "turret_disc"):
+        dx = px - T.index_x
+        x, y = dx * math.cos(turn) - py * math.sin(turn), dx * math.sin(turn) + py * math.cos(turn)
+        if abs(y) <= T.quill_d / 2.0:
+            out = max(out, -x)
+    return out
+
+
+def test_two_stops_in_a_row_are_both_answered():
+    # Reference: none outside, a regression test: on a slow computer the status never shows the run between them.
+    op = Operator(os.devnull)
+    assert op.new_stop(True, 3)
+    assert not op.new_stop(True, 3)  # the answer is not in the status yet
+    assert op.new_stop(True, 6)
+    assert not op.new_stop(False, 7)
+    assert op.new_stop(True, 6)
 
 
 def test_room_is_the_distance_along_the_rail():
@@ -60,11 +86,11 @@ def test_room_is_the_distance_along_the_rail():
     # ends at 192.5 and the slide behind it at 314.5.
     z = T.jaw_z + 80.0
     assert T.room(0.0, z, 200.0, 6.0) == pytest.approx(200.0 - 6.0 - 192.5)
-    # run out it overlaps, least across: the disc's edge is 17 mm from the axis, the quill's 17.5
-    assert T.room(0.0, z, 200.0, 23.0) == pytest.approx(17.0 - 17.5)
-    # tip 40 mm out: the disc's edge is at 57, beside the head, 57 - 39 and 57 - 34 from it, 57 - 17.5 from the quill
-    assert T.room(40.0, z, 180.0, 23.0) == pytest.approx(57.0 - 34.0)
-    assert T.room(40.0, z, 130.0, 4.0) == pytest.approx(57.0 - 39.0)
+    # run out it overlaps, least across: the disc's edge is 10 mm from the axis, the quill's 17.5
+    assert T.room(0.0, z, 200.0, 23.0) == pytest.approx(10.0 - 17.5)
+    # tip 40 mm out: the disc's edge is at 50, beside the head, 50 - 39 and 50 - 34 from it, 50 - 17.5 from the quill
+    assert T.room(40.0, z, 180.0, 23.0) == pytest.approx(50.0 - 34.0)
+    assert T.room(40.0, z, 130.0, 4.0) == pytest.approx(50.0 - 39.0)
     # a drill stands on the axis at X -32: the slide's edge passes the column, and only the rail is left
     assert T.room(-32.0, z, *PARKED) == pytest.approx(440.0 - 314.5)
     assert T.room(-32.0, z, 310.0, 4.0) == pytest.approx(310.0 - 314.5)
@@ -111,7 +137,7 @@ SIGNALS = ("tailstock.room", "tailstock.fault", "tailstock.position")
 
 
 def test_live_the_machine_goes_off_when_the_turret_meets_the_tailstock(sim):
-    # Closed form: at X 10 the disc's edge is 27 mm from the spindle axis, outside the quill (17.5) and inside the
+    # Closed form: at X 10 the disc's edge is 20 mm from the spindle axis, outside the quill (17.5) and inside the
     # head (34). The head at 300 is met with the tool plane at 262 on the scale, machine Z 87.5.
     ngc = "G21 G18 G90 G8 G94 G54\nG53 G0 X60\nG0 X10\nG1 Z120 F1500\nM2\n"
     pins = {"tailstock.position": "300"}
