@@ -48,6 +48,20 @@ class Operator:
         with open(program, encoding="utf-8", errors="replace") as fh:
             self.orders = orders(fh.read())
         self.stops = 0
+        self._answered: tuple[int, float] | None = None
+
+    def new_stop(self, paused: bool, line: int) -> bool:
+        """Whether the program waits at a stop not answered yet. Two stops can follow each other faster than
+        the status is read, so it never shows the run between them: another line is another stop, and so is
+        the same line (a loop) when it still waits a second after the answer."""
+        if not paused:
+            self._answered = None
+            return False
+        now = time.monotonic()
+        if self._answered is not None and self._answered[0] == line and now - self._answered[1] < 1.0:
+            return False
+        self._answered = (line, now)
+        return True
 
     def at_stop(self) -> None:
         order = self.orders[self.stops] if self.stops < len(self.orders) else None
@@ -370,7 +384,6 @@ def run_driver(cfg_path: str) -> int:
             operator = Operator(program)
             c.auto(linuxcnc.AUTO_RUN, 0)
             saw_active = False
-            was_paused = False
             run_start = time.monotonic()
             run_deadline = run_start + timeout
             while True:
@@ -388,12 +401,9 @@ def run_driver(cfg_path: str) -> int:
                     tools_seen.append(t)
 
                 paused = bool(s.paused or s.interp_state == linuxcnc.INTERP_PAUSED)
-                if paused and not was_paused:
-                    was_paused = True
+                if operator.new_stop(paused, s.current_line):
                     operator.at_stop()
                     c.auto(linuxcnc.AUTO_RESUME)
-                elif not paused:
-                    was_paused = False
 
                 if s.interp_state != linuxcnc.INTERP_IDLE:
                     saw_active = True
