@@ -56,7 +56,7 @@ disc: the drill is changed by hand, and the program has to stop for it (IntuiCAM
 
 ![AXIS and the Intui lathe in Vismach after T3 M6](docs/images/intui-lathe-axis-vismach.png)
 
-The GUI inis open the machine in Vismach: 68 parts exported from the lathe's own CAD (`vismach/models/intui_lathe/`, see its
+The GUI inis open the machine in Vismach: 69 parts exported from the lathe's own CAD (`vismach/models/intui_lathe/`, see its
 `SOURCE.md` for how to export it again). Slides, spindle and turret follow LinuxCNC; the disc lifts and turns with the simulated
 turret. The bar and the tailstock's place are fixed, and the lid is hidden (`VISMACH_LID=1` shows it). `manifest.json` lists the
 moving groups for other programs, such as IntuiCAM. `machines.json` names the folder under `meshes`. Tried with AXIS; the
