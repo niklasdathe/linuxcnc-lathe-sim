@@ -42,6 +42,8 @@ class Tailstock:
     disc_d: float
     disc_front: float  # behind the tool plane
     disc_back: float
+    lug_reach: float  # the disc's lugs, from the index axis
+    lug_back: float
     slide_front: float
     slide_back: float
     slide_reach: float  # the slide reaches this far past the index axis
@@ -68,11 +70,12 @@ class Tailstock:
         disc = (plane + self.disc_front, plane + self.disc_back)
         slide = (plane + self.slide_front, plane + self.slide_back)
         back = position + self.head_l
-        beside = index - self.disc_d / 2.0
+        turret = ((disc, index - self.disc_d / 2.0), ((disc[0], plane + self.lug_back), index - self.lug_reach))
+        quill = (position - quill, position)
+        rear = (position + self.rear_from, back)
+        bodies = ((quill, self.quill_d), ((position, back), self.head_d), (rear, self.rear_d))
         return min(
-            apart(beside - self.quill_d / 2.0, disc, (position - quill, position)),
-            apart(beside - self.head_d / 2.0, disc, (position, back)),
-            apart(beside - self.rear_d / 2.0, disc, (position + self.rear_from, back)),
+            *(apart(beside - d / 2.0, part, body) for part, beside in turret for body, d in bodies),
             apart(index - self.slide_reach + self.column, slide, (position, back)),
         )
 

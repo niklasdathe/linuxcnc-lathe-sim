@@ -54,16 +54,20 @@ def test_sizes_are_those_of_the_solids():
     disc = [p for p in vertices("turret_disc", "turret_disc") if (p[0] - T.index_x) ** 2 + p[1] ** 2 > 65.0**2]
     assert span(disc, 2) == pytest.approx((T.disc_front, T.disc_back), abs=0.05)
     # its lugs behind the shanks are flat towards the spindle axis, the furthest it reaches at a working station
-    assert T.disc_d / 2.0 == pytest.approx(max(reach(k) for k in range(8)), abs=0.05)
+    assert T.lug_reach == pytest.approx(max(reach(k) for k in range(8)), abs=0.05)
+    assert T.disc_d / 2.0 == pytest.approx(max(reach(k, T.lug_back + 0.05) for k in range(8)), abs=0.05)
     assert span(lip, 0)[0] == pytest.approx(T.index_x - T.slide_reach, abs=0.01)
     assert span(lip, 2) == pytest.approx((T.slide_front, T.slide_back), abs=0.01)
 
 
-def reach(station: int) -> float:
-    """How far the disc reaches from the index axis towards a quill 35 wide, with a station at work."""
+def reach(station: int, beyond: float = 0.0) -> float:
+    """How far the disc reaches from the index axis towards a quill 35 wide, with a station at work; only what
+    lies behind `beyond`."""
     turn = math.radians(MANIFEST["turret"]["station_deg"] * station)
     out = 0.0
-    for px, py, _ in vertices("turret_disc", "turret_disc"):
+    for px, py, pz in vertices("turret_disc", "turret_disc"):
+        if pz <= beyond:
+            continue
         dx = px - T.index_x
         x, y = dx * math.cos(turn) - py * math.sin(turn), dx * math.sin(turn) + py * math.cos(turn)
         if abs(y) <= T.quill_d / 2.0:
