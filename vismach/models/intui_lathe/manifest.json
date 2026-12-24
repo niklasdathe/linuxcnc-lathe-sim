@@ -509,6 +509,11 @@
    "a": "carriage_z/x_screw",
    "b": "cross_slide_x/x_nut",
    "why": "ball nut on its screw"
+  },
+  {
+   "a": "static/cable_chain",
+   "b": "carriage_z/cable_shelf",
+   "why": "the chain's moving end is bolted to the shelf's arm; the chain is drawn as the room it takes over the whole travel"
   }
  ]
 }
