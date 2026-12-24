@@ -50,7 +50,8 @@ def test_the_turning_tool_reaches_the_tip_and_the_disc_has_its_size():
     axis = MANIFEST["turret"]["index_axis_x"]
     assert axis == 90.0
     r = max(((x - axis) ** 2 + y * y) ** 0.5 for x, y, _ in vertices("turret_disc", "turret_disc"))
-    assert r == pytest.approx(73.0, abs=0.12)  # the flat ends of its set screws stand 0.1 proud
+    # Reference: IntuiLATHE mechanics/params/turret.yaml, slot lug_r 80 and lug_v -24: the outer corner of a lug
+    assert r == pytest.approx((80.0**2 + 24.0**2) ** 0.5, abs=0.12)
     assert sorted(t for t in MANIFEST["turret"]["stations"] if t) == [1, 3, 4, 5, 6, 7, 8]
     # Files stand with station 1 at the work. T1 sits in station k: its corner is on the circle of the tips,
     # (k - 1) * 45 degrees further round, in the plane z = 0
