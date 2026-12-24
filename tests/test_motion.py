@@ -95,14 +95,15 @@ def test_moves_just_inside_all_soft_limits_pass(sim, ini_info, machine):
     d = 0.01
     x_hi, x_lo = info["x_max_mm"] - d, info["x_min_mm"] + d
     z_hi, z_lo = info["z_max_mm"] - d, info["z_min_mm"] + d
-    prog = HEADER + f"G0 X{x_hi:.4f}\nG0 Z{z_lo:.4f}\nG0 X{x_lo:.4f}\nG0 Z{z_hi:.4f}\nG4 P0.2\nM2\n"
+    # X goes out again before Z goes back: the Intui lathe's slide would meet its parked tailstock
+    prog = HEADER + f"G0 X{x_hi:.4f}\nG0 Z{z_lo:.4f}\nG0 X{x_lo:.4f}\nG0 X{x_hi:.4f}\nG0 Z{z_hi:.4f}\nG4 P0.2\nM2\n"
     r = sim(machine, prog, timeout=180.0)
     assert r["ok"], r["errors"]
     assert max(r["series"]["x"]) == pytest.approx(x_hi, abs=0.005)
     assert min(r["series"]["x"]) == pytest.approx(x_lo, abs=0.005)
     assert min(r["series"]["z"]) == pytest.approx(z_lo, abs=0.005)
     assert max(r["series"]["z"]) == pytest.approx(z_hi, abs=0.005)
-    assert r["final"] == pytest.approx([x_lo, z_hi], abs=1e-3)
+    assert r["final"] == pytest.approx([x_hi, z_hi], abs=1e-3)
 
 
 # ---------------------------------------------------------------------------------------

@@ -20,7 +20,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "runner"))
 
-from run_headless import launch_env, lcnc_python, stage_headless_ini, wait_for_turret  # noqa: E402
+from run_headless import Operator, launch_env, lcnc_python, stage_headless_ini, wait_for_turret  # noqa: E402
 
 
 def run_session(
@@ -244,19 +244,19 @@ def driver(cfg_path: str) -> int:
         if not errors:
             if cfg["wait_for_turret"]:
                 wait_for_turret()
+            operator = Operator(cfg["program"])
             c.auto(linuxcnc.AUTO_RUN, 0)
             start = time.monotonic()
             deadline = start + float(cfg["timeout"])
             saw_active = False
-            was_paused = False
             while True:
                 sample()
                 drain()
                 paused = bool(s.paused or s.interp_state == linuxcnc.INTERP_PAUSED)
-                if paused and not was_paused:
+                if operator.new_stop(paused, s.current_line):
                     pauses += 1
+                    operator.at_stop()
                     c.auto(linuxcnc.AUTO_RESUME)
-                was_paused = paused
                 if s.interp_state != linuxcnc.INTERP_IDLE or s.exec_state != linuxcnc.EXEC_DONE or s.queue > 0:
                     saw_active = True
                 idle = s.interp_state == linuxcnc.INTERP_IDLE and not paused and s.queue == 0

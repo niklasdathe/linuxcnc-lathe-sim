@@ -37,6 +37,66 @@ def wait_for_turret(timeout: float = 10.0) -> None:
         time.sleep(0.02)
 
 
+class Operator:
+    """What the operator does at the stops (M0) of a program: puts the tailstock where its comments say, on a
+    machine that has one (`hal/tailstock.py`). The run then goes on."""
+
+    def __init__(self, program: str):
+        sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hal"))
+        from tailstock import orders  # noqa: PLC0415
+
+        with open(program, encoding="utf-8", errors="replace") as fh:
+            self.orders = orders(fh.read())
+        self.stops = 0
+        self._answered: tuple[int, float] | None = None
+
+    def new_stop(self, paused: bool, line: int) -> bool:
+        """Whether the program waits at a stop not answered yet. Two stops can follow each other faster than
+        the status is read, so it never shows the run between them: another line is another stop, and so is
+        the same line (a loop) when it still waits a second after the answer."""
+        if not paused:
+            self._answered = None
+            return False
+        now = time.monotonic()
+        if self._answered is not None and self._answered[0] == line and now - self._answered[1] < 1.0:
+            return False
+        self._answered = (line, now)
+        return True
+
+    def at_stop(self) -> None:
+        order = self.orders[self.stops] if self.stops < len(self.orders) else None
+        self.stops += 1
+        if order is None:
+            return
+        import hal  # noqa: PLC0415
+
+        try:
+            hal.get_value("tailstock.position")
+        except Exception:  # noqa: BLE001  no such pin: another machine
+            return
+        position, run_in = order
+        hal.set_p("tailstock.position", str(position))
+        hal.set_p("tailstock.quill", str(self.quill(run_in)))
+        time.sleep(0.02)  # seen by the component before the slides move
+
+    @staticmethod
+    def quill(run_in: bool) -> float:
+        import linuxcnc  # noqa: PLC0415
+
+        key = "QUILL_WORK" if run_in else "QUILL_BACK"
+        return float(linuxcnc.ini(os.environ["INI_FILE_NAME"]).find("TAILSTOCK", key))
+
+
+def tailstock_least_room() -> float | None:
+    """Least room between turret and tailstock since power-up, mm; None on a machine without one."""
+    import hal  # noqa: PLC0415
+
+    try:
+        return float(hal.get_value("tailstock.least-room"))
+    except Exception:  # noqa: BLE001  no such pin
+        return None
+
+
 def launch_env() -> dict[str, str]:
     """Environment for the `linuxcnc` launcher: no `DISPLAY`; fallback RTAPI UID when root.
 
@@ -321,9 +381,9 @@ def run_driver(cfg_path: str) -> int:
         poll_errors()
         if not errors:
             wait_for_turret()
+            operator = Operator(program)
             c.auto(linuxcnc.AUTO_RUN, 0)
             saw_active = False
-            was_paused = False
             run_start = time.monotonic()
             run_deadline = run_start + timeout
             while True:
@@ -341,11 +401,9 @@ def run_driver(cfg_path: str) -> int:
                     tools_seen.append(t)
 
                 paused = bool(s.paused or s.interp_state == linuxcnc.INTERP_PAUSED)
-                if paused and not was_paused:
-                    was_paused = True
+                if operator.new_stop(paused, s.current_line):
+                    operator.at_stop()
                     c.auto(linuxcnc.AUTO_RESUME)
-                elif not paused:
-                    was_paused = False
 
                 if s.interp_state != linuxcnc.INTERP_IDLE:
                     saw_active = True

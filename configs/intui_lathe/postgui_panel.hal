@@ -12,3 +12,8 @@ net load-torque  spindle-load.torque  => pyvcp.torque
 net spindle-drive-fault               => pyvcp.drive-fault
 net load-stock-d pyvcp.stock-diameter => spindle-load.stock-diameter
 net load-stock-l pyvcp.stock-length   => spindle-load.stock-length
+
+net tailstock-position pyvcp.tailstock-position => tailstock.position
+net tailstock-quill    pyvcp.tailstock-quill    => tailstock.quill
+net tailstock-room     tailstock.room           => pyvcp.tailstock-room
+net tailstock-hit                               => pyvcp.tailstock-hit
