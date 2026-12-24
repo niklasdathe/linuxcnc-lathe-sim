@@ -22,6 +22,9 @@ With `--trace out.csv` the run is recorded at the servo rate by `hal/trace.hal`
 
 With `--stock-diameter` (machines with `hal/spindle_load.hal`) the load on the spindle motor is
 estimated and the JSON gains `spindle_load_peak_percent` (100 = the motor's rated torque).
+
+On a machine with a tailstock (`hal/tailstock.hal`) the run puts it where the program's comments say at
+each M0, and the JSON gains `tailstock_room_mm`, the least room between it and the turret.
 """
 
 from __future__ import annotations
@@ -36,7 +39,7 @@ import sys
 import tempfile
 import time
 
-from run_headless import launch_env, lcnc_python, stage_headless_ini, wait_for_turret
+from run_headless import Operator, launch_env, lcnc_python, stage_headless_ini, tailstock_least_room, wait_for_turret
 from run_trace import TRACE_DEPTH, convert_raw_trace, servo_period_s
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -437,6 +440,7 @@ def run_driver(cfg_path: str) -> int:
 
         if not errors:
             wait_for_turret()
+            operator = Operator(program)
             if want_trace:
                 set_trace_enable(True)
             c.auto(linuxcnc.AUTO_RUN, 0)
@@ -454,6 +458,7 @@ def run_driver(cfg_path: str) -> int:
                 paused = bool(s.paused or s.interp_state == linuxcnc.INTERP_PAUSED)
                 if paused and not was_paused:
                     m00_pauses += 1
+                    operator.at_stop()
                     c.auto(linuxcnc.AUTO_RESUME)
                 was_paused = paused
 
@@ -531,6 +536,7 @@ def run_driver(cfg_path: str) -> int:
         probed_position_mm=probed_position_mm,
         trace_overruns=trace_overruns,
         load_peak_percent=load_peak_percent() if cfg.get("load") else None,
+        tailstock_room_mm=tailstock_least_room(),
     )
     return 0
 
@@ -580,6 +586,7 @@ def write_result(
     probed_position_mm: list[float] | None = None,
     trace_overruns: int | None = None,
     load_peak_percent: float | None = None,
+    tailstock_room_mm: float | None = None,
 ) -> None:
     payload = {
         "ok": ok,
@@ -605,6 +612,8 @@ def write_result(
         payload["trace_overruns"] = trace_overruns
     if load_peak_percent is not None:
         payload["spindle_load_peak_percent"] = load_peak_percent
+    if tailstock_room_mm is not None:
+        payload["tailstock_room_mm"] = tailstock_room_mm
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(payload, fh, indent=2)
 

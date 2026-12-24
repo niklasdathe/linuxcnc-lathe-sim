@@ -1,0 +1,11 @@
+# Tailstock of the Intui lathe (tailstock.py), after core_xz_lathe.hal and intui_turret.hal.
+# Original configuration (proprietary, see LICENSE).
+
+loadusr -Wn tailstock [PYTHON_HAL]PYTHON [PYTHON_HAL](DIR)/tailstock.py
+
+net x-machine => tailstock.x
+net z-machine => tailstock.z
+net turret-machine-on => tailstock.on
+
+# a crash switches the machine off
+net tailstock-hit tailstock.fault => joint.1.amp-fault-in

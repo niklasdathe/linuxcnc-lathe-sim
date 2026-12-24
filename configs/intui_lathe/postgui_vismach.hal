@@ -7,3 +7,5 @@ net j1-pos       => intui_lathe_gui.z_pos
 net spindle-revs => intui_lathe_gui.spindle_rev
 net turret-angle turret-sim.angle => intui_lathe_gui.turret_angle
 net turret-lift  turret-sim.lift  => intui_lathe_gui.turret_lift
+net tailstock-shift tailstock.shift       => intui_lathe_gui.tailstock_shift
+net quill-shift     tailstock.quill-shift => intui_lathe_gui.quill_shift

@@ -13,7 +13,8 @@ Scene: the LinuxCNC machine frame. Machine zero is the tool tip on the spindle a
 front of the jaws (`configs/intui_lathe/machine.inc`), so everything that stands still is shifted by
 -STOCK_STICKOUT.
 
-Groups: `static` and `tailstock` stand still (the tailstock is parked), `spindle` turns, `carriage_z` moves
+Groups: `static` stands still, `tailstock` where `tailstock.position` has it (0 shift: parked, as in the files),
+its quill run out by `quill_shift` on top, `spindle` turns, `carriage_z` moves
 in Z, `cross_slide_x` in X and Z, `turret_disc` and `turret_tools` ride on the cross slide and turn and lift
 with the simulated turret (`turret-sim.angle`, `.lift`), `bellows` are stretched between their two ends.
 The lid is not shown unless VISMACH_LID=1. The bar in the chuck is a simulation choice.
@@ -35,7 +36,8 @@ from stl_scene import load_stl  # noqa: E402
 MODEL_DIR = os.path.join(HERE, "models", "intui_lathe")
 STOCK_STICKOUT = 100.0  # mm, machine zero in front of the jaws: the longest part held in the chuck alone
 GRIP_LENGTH = 19.0  # mm of the bar inside the jaws, which stand 19.5 in front of the chuck body
-PINS = ("x_pos", "z_pos", "spindle_rev", "turret_angle", "turret_lift")
+PINS = ("x_pos", "z_pos", "spindle_rev", "turret_angle", "turret_lift", "tailstock_shift", "quill_shift")
+QUILL = ("tailstock_quill", "live_centre")  # what the quill carries out of the tailstock's head
 
 
 class Stretch(Collection):
@@ -85,13 +87,13 @@ def build_model(comp=None, markers=None):
     with open(os.path.join(MODEL_DIR, "manifest.json"), encoding="utf-8") as f:
         manifest = json.load(f)
 
-    def group(name):
+    def group(name, skip=(), only=None):
         parts = [
             Color(rgb(p["color"]), [load_stl(os.path.join(MODEL_DIR, name, p["part"] + ".stl"))])
             for p in manifest["parts"]
-            if p["group"] == name
+            if p["group"] == name and p["part"] not in skip and (only is None or p["part"] in only)
         ]
-        return Collection([*markers.get(name, ()), *parts])
+        return Collection([*(markers.get(name, ()) if only is None else ()), *parts])
 
     def bellows(name):
         q = next(b for b in manifest["bellows"] if b["part"] == name)
@@ -104,7 +106,9 @@ def build_model(comp=None, markers=None):
     grip = manifest["jaw_grip_radius"]
     bar = Color((0.79, 0.64, 0.36, 1.0), [CylinderZ(-GRIP_LENGTH, grip, STOCK_STICKOUT, grip)])
     spindle = HalRotate([group("spindle"), bar], comp, "spindle_rev", 360.0, 0.0, 0.0, 1.0)
-    standing = [group("static"), group("tailstock"), spindle]
+    quill = HalTranslate([group("tailstock", only=QUILL)], comp, "quill_shift", 0.0, 0.0, 1.0)
+    tailstock = HalTranslate([group("tailstock", skip=QUILL), quill], comp, "tailstock_shift", 0.0, 0.0, 1.0)
+    standing = [group("static"), tailstock, spindle]
     if os.environ.get("VISMACH_LID") == "1":
         standing.append(group("lid"))
     standing = Translate(standing, 0.0, 0.0, -STOCK_STICKOUT)
