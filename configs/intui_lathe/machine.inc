@@ -17,6 +17,7 @@ HALFILE = ../../hal/core_xz_lathe.hal
 HALFILE = ../../hal/sim_spindle_encoder.hal
 HALFILE = ../../hal/intui_turret.hal
 HALFILE = ../../hal/spindle_load.hal
+HALFILE = ../../hal/tailstock.hal
 HALFILE = ../../hal/probe_sim.hal
 
 [TRAJ]
@@ -94,6 +95,33 @@ MOTOR_ACCEL = 500.0
 # R10), 0.5 for T1's corner, which turns at 90.5 instead of 90, and 1.5 of clearance (chosen). Jaws that
 # hold D100 from outside reach to 62 (assumed there); they are not covered.
 SAFE_X = 52.0
+
+# Tailstock (hal/tailstock.py): slid by hand, no sensor. Readings count from the spindle nose to the front of
+# its head. IntuiLATHE mechanics/params/tailstock.yaml 0.2.0 and components.yaml; a design, nothing is measured.
+[TAILSTOCK]
+JAW_FACE = 74.5
+JAW_Z = -100.0
+NEAR = 190.0
+PARKED = 440.0
+QUILL_BACK = 4.0
+QUILL_WORK = 23.0
+QUILL_D = 35.0
+HEAD_D = 68.0
+REAR_D = 78.0
+REAR_FROM = 60.0
+HEAD_L = 70.0
+COLUMN = 36.0
+# what rides on the X slide, from the tool plane (vismach/models/intui_lathe: turret_disc, x_lip)
+INDEX_X = 90.0
+DISC_D = 146.0
+DISC_FRONT = 8.0
+DISC_BACK = 38.0
+# lugs behind the outside tools, flat towards the spindle axis (IntuiLATHE turret.yaml slot.lug_r, lug_z)
+LUG_REACH = 80.0
+LUG_BACK = 32.0
+SLIDE_FRONT = 40.0
+SLIDE_BACK = 160.0
+SLIDE_REACH = 124.0
 
 # How the simulated turret (hal/intui_turret_sim.py) is found at power-up. START_LIFTED = 1 is a power
 # loss during a change; START_DEGREES turns the lifted disc past START_STATION.
