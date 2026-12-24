@@ -30,10 +30,11 @@ GROOVE_DEG = 15.0  # 24 grooves in the seat: the disc can also sit between two s
 
 
 class TurretMechanism:
-    def __init__(self, cfg: TurretConfig, station: int = 1, lifted: bool = False, degrees: float = 0.0):
+    def __init__(self, cfg: TurretConfig, station: int = 1, lifted: bool = False, degrees: float = 0.0,
+                 relaxed: float = 0.0):
         self.cfg = cfg
         self.pitch = 360.0 / cfg.stations
-        self.nut = cfg.nut_travel if lifted else 0.0
+        self.nut = cfg.nut_travel if lifted else relaxed
         self.angle = (station - 1) * self.pitch + degrees
         self.jam = False
         self.slip = 0
@@ -67,6 +68,11 @@ class TurretMechanism:
         return max(0.0, self.chip if self._opened else 0.0, self.nut - self.cfg.spring_travel)
 
     @property
+    def clamp(self) -> float:
+        """Share of the clamp force: the disc spring's force taken as linear over its travel."""
+        return max(0.0, 1.0 - self.nut / self.cfg.spring_travel)
+
+    @property
     def seated(self) -> bool:
         return self.lift < SEATED_MM
 
@@ -82,9 +88,9 @@ def main() -> int:
 
     ini = linuxcnc.ini(os.environ["INI_FILE_NAME"])
     start = {k: float(ini.find("TURRET_SIM", k) or d) for k, d in
-             (("START_STATION", 1), ("START_LIFTED", 0), ("START_DEGREES", 0))}
+             (("START_STATION", 1), ("START_LIFTED", 0), ("START_DEGREES", 0), ("START_RELAXED", 0))}
     m = TurretMechanism(TurretConfig.from_ini(ini.find), int(start["START_STATION"]),
-                        bool(start["START_LIFTED"]), start["START_DEGREES"])
+                        bool(start["START_LIFTED"]), start["START_DEGREES"], start["START_RELAXED"])
     h = hal.component("turret-sim")
     h.newpin("motor-pos", hal.HAL_FLOAT, hal.HAL_IN)
     h.newpin("jam", hal.HAL_BIT, hal.HAL_IN)
@@ -93,10 +99,11 @@ def main() -> int:
     h.newpin("station", hal.HAL_S32, hal.HAL_OUT)
     h.newpin("seated", hal.HAL_BIT, hal.HAL_OUT)
     h.newpin("lift", hal.HAL_FLOAT, hal.HAL_OUT)  # mm
+    h.newpin("clamp", hal.HAL_FLOAT, hal.HAL_OUT)  # share of the clamp force; the real machine cannot see it
     h.newpin("angle", hal.HAL_FLOAT, hal.HAL_OUT)  # degrees, 0 = station 1 at the work
 
     def publish() -> None:
-        h["station"], h["seated"], h["lift"], h["angle"] = m.station, m.seated, m.lift, m.angle % 360.0
+        h["station"], h["seated"], h["lift"], h["angle"], h["clamp"] = m.station, m.seated, m.lift, m.angle % 360.0, m.clamp
 
     publish()
     h.ready()

@@ -7,6 +7,10 @@ Original code (proprietary, see LICENSE). The mechanism is the design in IntuiLA
     forward   the disc spring relaxes, the disc lifts out of its seat, a dog then turns the disc
     reverse   ball plungers hold the disc, the screw pulls it back into the seat and clamps
 
+After every power-up the disc is tightened once at clamping speed over the whole spring travel, before motion is
+allowed: the sensors see that the disc is seated, not that it is clamped (IntuiLATHE issue 72, decided in its PR 94).
+A disc that is clamped already only stalls the motor.
+
 So a change is: lift, turn (one direction only), reverse, clamp. The component sees what the
 real machine will show it: the station and "seated" from the sensor board and the position of
 the motor. It moves the motor through a position planner (`simple_tp`). `intui_turret_sim.py`
@@ -24,9 +28,9 @@ from dataclasses import dataclass, fields
 from types import SimpleNamespace
 
 # turret.state
-UNKNOWN, LOCKED, LIFT, TURN, REVERSE, CLAMP, SEARCH, UNLOCKED = range(8)
-STATE_NAMES = ("unknown", "clamped", "lifting", "turning", "reversing", "clamping", "searching", "not clamped")
-MOVING = (LIFT, TURN, REVERSE, CLAMP, SEARCH)
+UNKNOWN, LOCKED, LIFT, TURN, REVERSE, CLAMP, SEARCH, UNLOCKED, TIGHTEN = range(9)
+STATE_NAMES = ("unknown", "clamped", "lifting", "turning", "reversing", "clamping", "searching", "not clamped", "tightening")
+MOVING = (LIFT, TURN, REVERSE, CLAMP, SEARCH, TIGHTEN)
 
 # turret.fault
 OK, X_NOT_SAFE, NO_STATION, NOT_LIFTED, WRONG_STATION, NOT_SEATED, INTERRUPTED, NOT_TURNING = range(8)
@@ -93,6 +97,7 @@ class TurretSequence:
         self._was_station = 0
         self._found = False
         self._homing = False
+        self._tightened = False  # once per power-up
 
     # ---- outputs derived from the state
     @property
@@ -173,17 +178,30 @@ class TurretSequence:
         o.prepared = i.prepare and not o.changed
 
         if not i.on:
-            if o.state in MOVING:
+            if o.state == TIGHTEN:  # the disc never left its seat: tighten again when the machine is on
+                o.state, o.motor_enable = UNKNOWN, False
+            elif o.state in MOVING:
                 self._stop(INTERRUPTED, "the machine was switched off during a change.")
             return
         if rose.on and o.state in (UNKNOWN, LOCKED):
             if i.seated and i.station:
                 o.state = LOCKED
+                if not self._tightened:
+                    self._go(TIGHTEN, i.motor_pos - c.motor_turns(c.spring_travel), c.clamp_rpm)
             else:
                 o.state = UNLOCKED
                 self.messages.append(("text", "Turret: the disc is not seated. Motion is held. Move X to "
                                               f"{c.safe_x:g} mm or more and home the turret."))
 
+        if o.state == TIGHTEN:  # the disc does not turn, so X may stand anywhere
+            was.change = was.home = False  # a request made meanwhile is answered afterwards
+            if self._settled(now, i):
+                self._tightened = True
+                if i.seated and i.station:
+                    self._finish()
+                else:
+                    self._stop(NOT_SEATED, "the disc is not seated after power-up.")
+            return
         if o.state in MOVING:
             if dropped and self._goal:
                 return self._stop(INTERRUPTED, "the change was interrupted.")
@@ -226,6 +244,7 @@ class TurretSequence:
             slow = c.clamp_share * c.spring_travel
             self._go(CLAMP, o.motor_target - c.motor_turns(slow), c.clamp_rpm)
         elif o.state == CLAMP:
+            self._tightened = True
             if not i.seated:
                 return self._stop(NOT_SEATED, "the disc is not seated. Look for a chip in the seat.")
             if i.station == 0:

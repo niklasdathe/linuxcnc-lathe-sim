@@ -106,6 +106,11 @@ def check_rs274_samples(lcnc_dir: str) -> list[str]:
     return ngcs
 
 
+def tools_of(ngc: str) -> set[str]:
+    with open(ngc, encoding="utf-8") as fh:
+        return set(re.findall(r"\bT\d+", re.sub(r";.*|\(.*?\)", "", fh.read())))
+
+
 def check_live_uspace(lcnc_dir: str, ngcs: list[str]) -> None:
     runner = os.path.join(REPO_ROOT, "runner", "run_headless.py")
     with open(os.path.join(REPO_ROOT, "machines.json"), "r", encoding="utf-8") as fh:
@@ -114,14 +119,16 @@ def check_live_uspace(lcnc_dir: str, ngcs: list[str]) -> None:
     assert len(machines) == 5, machines
     for m in machines:
         ini = os.path.join(REPO_ROOT, m["ini"])
-        park = []
+        park, samples = [], ngcs
         if m["toolchange"] == "turret-8station":
             # this turret refuses to turn near the axis, where the samples change tools: move clear
             # first, as the GUI inis do
             inc = os.path.join(REPO_ROOT, m["config_dir"], "toolchange_gui.inc")
             with open(inc, encoding="utf-8") as fh:
                 park = ["--tool-change-position", re.search(r"^TOOL_CHANGE_POSITION\s*=\s*(.+)$", fh.read(), re.M).group(1)]
-        for ngc in ngcs:
+            # it has its own tool set, without the T2 of the common samples
+            samples = [os.path.join(REPO_ROOT, "nc_files", "intui_lathe", "turret_demo.ngc"), *(n for n in ngcs if "T2" not in tools_of(n))]
+        for ngc in samples:
             res = subprocess.run(
                 [
                     sys.executable,
