@@ -18,10 +18,10 @@ headless ini of each machine (plus the GUI inis, tool table, tool-change style).
 | `bench-linuxcnc` | `configs/bench_linuxcnc/` | `bench_linuxcnc_headless.ini` | -5 .. 100 | -300 .. 30 | 50 | 2500 | manual QCTP | no |
 | `modulathe-v2` | `configs/modulathe_v2/` | `modulathe_v2_headless.ini` | -5 .. 67 | -120 .. 280 | 50 | 2000 | manual QCTP | yes |
 | `haas-desktop-lathe` | `configs/desktop_turret/` | `desktop_turret_headless.ini` | -5 .. 63.58 | -54.85 .. 15 | 41.667 | 3000 | 6-station turret | yes |
-| `intui-lathe` | `configs/intui_lathe/` | `intui_lathe_headless.ini` | -35 .. 65 | -102 .. 151 | 100 | 3500 | 8-station turret | yes |
+| `intui-lathe` | `configs/intui_lathe/` | `intui_lathe_headless.ini` | -35 .. 65 | -97.5 .. 160.5 | 166.667 | 3500 | 8-station turret | yes |
 | `generic-fanuc` | `configs/generic_fanuc/` | `generic_fanuc_headless.ini` | -5 .. 160 | -500 .. 30 | 333.333 | 4000 | manual QCTP | no |
 
-All five use `trivkins coordinates=XZ`, metric units, 500 mm/s^2 acceleration, and ISO 841
+All five use `trivkins coordinates=XZ`, metric units, 500 mm/s^2 acceleration (Intui lathe: 2000), and ISO 841
 axes (Z along the spindle, X radial). The limits, velocities, accelerations and spindle
 speeds equal IntuiCAM's built-in machine profiles key by key (IntuiCAM's `linuxcnc_sim.rs` checks them against `generate_sim_ini`) (checked by
 `tests/test_inis.py::test_profile_matches_intuicam_values`). `bench_linuxcnc` and
@@ -40,10 +40,17 @@ FreeCAD files; see its `SOURCE.md`), with the tool tip at machine zero on the st
 `intui-lathe` is the owner's own machine ([IntuiLATHE](https://github.com/niklasdathe/IntuiLATHE)): StepperOnline A6
 servo (1500 W, 4.78 Nm at 3000 rpm) on a 1.5:1 belt, less 10 % for its oil seal (maker's manual), so 6.13 Nm at the spindle up to 2000 rpm and 1.28 kW from there to
 the chuck's 3500 rpm (5 % belt loss assumed). LinuxCNC itself limits only the speed; the load on the motor is estimated
-here (see *Spindle load* below). Travel is provisional, rapids and the spindle ramp
-(2500 rpm/s) are assumed.
+here (see *Spindle load* below). Travel, rapids (10 m/min), accelerations
+(2 m/s²) and the spindle ramp (2000 rpm/s) come from IntuiLATHE `mechanics/design/motion.json`, where they are calculated
+against the chosen motors and screws. Nothing is measured.
+
+The tool table is the lathe's own standard set (IntuiLATHE `mechanics/params/tools.yaml`): seven tools and eleven swap parts.
+`P` is the station. A swap part has its own number and the station of the tool it replaces, so `T6 M6`, `T11 M6` does not turn the
+disc: the drill is changed by hand, and the program has to stop for it (IntuiCAM posts that stop).
 
 ![Spindle torque and power limits](docs/images/intui-lathe-spindle.png)
+
+![Four tools of the lathe's own set in AXIS](docs/images/issues/43/axis-own-tools.png)
 
 #### 3D model
 
@@ -58,11 +65,14 @@ QtDragon and Gmoccapy inis load the same model but were not started.
 #### Turret
 
 `M6` runs the sequence of the designed turret (IntuiLATHE `mechanics/turret`, one stepper motor): lift 2.8 mm, turn in one
-direction, reverse, clamp. It takes 6.8 s to the next station; the design calculation says 6.5 s without the motor's ramps, and
-9.2 s for seven stations. The station is the tool's pocket (`P`) in the tool table.
+direction, reverse, clamp. It takes 7.3 s to the next station; the design calculation says 7.0 s without the motor's ramps, and
+9.9 s for seven stations. The station is the tool's pocket (`P`) in the tool table.
 
-![Lift and angle of the disc during T2 M6](docs/images/intui-turret-sequence.png)
+![Power-up and tool change of the turret](docs/images/intui-turret-sequence.png)
 
+- **Power-up.** The sensors see that the disc is seated, not that it is clamped. So after every start the motor tightens once, 13.6
+  turns in 2.7 s, before motion is allowed. If power failed while the disc was being clamped, this finishes it
+  (try it with `[TURRET_SIM]START_RELAXED = 0.265`). The headless runners wait for it before they start the program.
 - **Safe X.** The disc turns only at machine X ≥ 52 mm (`[TURRET]SAFE_X`). The headless ini has no tool-change position, so the
   program has to move there itself (`G53 G0 X60` with `G8`); the GUI inis move to X 60 Z 120 on every `M6`.
 - **Faults** end the program with an operator message: X not safe, no such station, disc did not lift, wrong station, disc not
@@ -80,7 +90,8 @@ direction, reverse, clamp. It takes 6.8 s to the next station; the design calcul
 Notes:
 - `*_headless.ini` carries no `[EMCIO] TOOL_CHANGE_POSITION` (IntuiCAM profiles have none, and
   LinuxCNC rapids to it on every `M6`). The GUI inis add it through `toolchange_gui.inc`.
-- AXIS inis load `nc_files/01_facing_and_od_turn.ngc` on start (`OPEN_FILE`).
+- AXIS inis load `nc_files/01_facing_and_od_turn.ngc` on start (`OPEN_FILE`), the Intui lathe
+  `nc_files/intui_lathe/turret_demo.ngc`, which uses its own tools.
 - Vismach camera: `VISMACH_SIZE`, `VISMACH_LAT`, `VISMACH_LON` environment variables override the
   defaults (ModuLathe v2: 600, 30, 20, a view from above; Intui lathe: 560, 20, 0); the spindle is drawn horizontally with the chuck on the left.
 
