@@ -6,10 +6,39 @@ on:
   pull_request:
 
 jobs:
-  validate-configs:
+  # the program that reads the STEP models for the Vismach scenes; the kernel takes long to build, so the
+  # built program is kept until its source or the kernel's commit changes
+  step-surfaces:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Cache the built program
+        id: built
+        uses: actions/cache@v4
+        with:
+          path: vismach/step_surfaces/target/release/step-surfaces
+          key: step-surfaces-${{ runner.os }}-${{ hashFiles('vismach/step_surfaces/Cargo.*', 'vismach/step_surfaces/rust-toolchain.toml', 'vismach/step_surfaces/src/**') }}
+      - name: Build
+        if: steps.built.outputs.cache-hit != 'true'
+        working-directory: vismach/step_surfaces
+        run: cargo clippy --release -- -D warnings && cargo build --release --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: step-surfaces
+          path: vismach/step_surfaces/target/release/step-surfaces
+          retention-days: 7
+
+  validate-configs:
+    needs: step-surfaces
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: The STEP reader of the Vismach scenes
+        uses: actions/download-artifact@v4
+        with:
+          name: step-surfaces
+          path: vismach/step_surfaces/target/release
+      - run: chmod +x vismach/step_surfaces/target/release/step-surfaces
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -26,9 +55,16 @@ jobs:
         run: VISMACH_PY=/tmp/vismach.py xvfb-run -a python3 -m pytest tests -q -ra
 
   linuxcnc-uspace:
+    needs: step-surfaces
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: The STEP reader of the Vismach scenes
+        uses: actions/download-artifact@v4
+        with:
+          name: step-surfaces
+          path: vismach/step_surfaces/target/release
+      - run: chmod +x vismach/step_surfaces/target/release/step-surfaces
       - name: Cache LinuxCNC 2.10 uspace build
         id: lcnc-cache
         uses: actions/cache@v4

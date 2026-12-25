@@ -7,7 +7,7 @@ D146, tips 90 mm from the index axis). The model itself is that repository's CAD
 
 import json
 import os
-import struct
+import sys
 
 import pytest
 
@@ -19,19 +19,24 @@ with open(os.path.join(MODEL, "manifest.json"), encoding="utf-8") as f:
     MANIFEST = json.load(f)
 
 
+sys.path.insert(0, os.path.join(REPO, "vismach"))
+
+
 def vertices(group, part):
-    with open(os.path.join(MODEL, group, part + ".stl"), "rb") as f:
-        data = f.read()
-    (n,) = struct.unpack_from("<I", data, 80)
-    assert len(data) == 84 + 50 * n
-    return [struct.unpack_from("<3f", data, 84 + 50 * i + 12 + 12 * k) for i in range(n) for k in range(3)]
+    """Points on the exact surfaces of a part, its corners among them."""
+    scene = pytest.importorskip("step_scene")
+    try:
+        scene.program()
+    except RuntimeError as e:
+        pytest.skip(str(e))
+    return scene.points(os.path.join(MODEL, group, part + ".step"))
 
 
 def test_every_file_is_listed_and_every_listed_file_is_there():
-    listed = {f"{p['group']}/{p['part']}.stl" for p in MANIFEST["parts"]}
-    listed |= {f"bellows/{b['part']}.stl" for b in MANIFEST["bellows"]}
+    listed = {f"{p['group']}/{p['part']}.step" for p in MANIFEST["parts"]}
+    listed |= {f"bellows/{b['part']}.step" for b in MANIFEST["bellows"]}
     there = {os.path.relpath(os.path.join(d, f), MODEL).replace(os.sep, "/")
-             for d, _, files in os.walk(MODEL) for f in files if f.endswith(".stl")}
+             for d, _, files in os.walk(MODEL) for f in files if f.endswith(".step")}
     assert listed == there
     names = {f"{p['group']}/{p['part']}" for p in MANIFEST["parts"]}
     for c in MANIFEST["contacts"]:

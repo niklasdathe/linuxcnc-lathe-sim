@@ -7,7 +7,7 @@ machine twin against that output. These tests check the read-back itself against
 the scene declares (`vismach/modulathe_v2_gui.py`): machine zero is the tool tip, the
 static and tailstock groups stand still, the carriage moves in Z, the cross slide in X and
 Z, the spindle group turns about the spindle axis by 360° per revolution, and everything
-on the headstock side sits `STOCK_STICKOUT` mm towards -Z of the STL frame.
+on the headstock side sits `STOCK_STICKOUT` mm towards -Z of the parts' frame.
 
 They need an X display (Xvfb), PyOpenGL with GLFW or GLUT, and LinuxCNC's `vismach.py`
 (`$LINUXCNC_DIR/lib/python/vismach.py`, or `VISMACH_PY`); without them they skip.
@@ -81,7 +81,7 @@ def test_tool_tip_is_the_machine_position(poses):
 def test_groups_move_as_the_scene_declares(poses):
     s = poses["stock_stickout_mm"]
     for m in poses["markers"]:
-        x0, y0, z0 = m["stl_point"]
+        x0, y0, z0 = m["point"]
         for p in poses["poses"]:
             got = p["markers"][m["name"]]
             g = m["group"]
@@ -119,7 +119,7 @@ def test_intui_groups_move_as_the_machine_does(intui):
     assert intui["stock_stickout_mm"] == 100.0
     turned = 0
     for m in intui["markers"]:
-        x0, y0, z0 = m["stl_point"]
+        x0, y0, z0 = m["point"]
         for p in intui["poses"]:
             g, X, Z = m["group"], p["x_pos"], p["z_pos"]
             if g in ("static", "tailstock"):

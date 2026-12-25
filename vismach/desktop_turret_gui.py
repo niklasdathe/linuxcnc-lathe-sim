@@ -7,14 +7,13 @@ Features an 80 mm 3-jaw chuck with clamped bar stock extending inside the jaws
 """
 
 import os
+import sys
 
 import hal
 from vismach import (
-    Box,
     Capture,
     Collection,
     Color,
-    CylinderZ,
     HalRotate,
     HalTranslate,
     Hud,
@@ -22,6 +21,10 @@ from vismach import (
     Translate,
     main,
 )
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from step_scene import box, cylinder, finished_part  # noqa: E402
 
 
 def build_model():
@@ -45,10 +48,10 @@ def build_model():
     turret_anodized = (0.25, 0.29, 0.34, 1.0)
 
     # Enclosure & slant bed base
-    base = Box(-80.0, -105.0, -165.0, 95.0, -68.0, 75.0)
-    ways = Box(-48.0, -68.0, -160.0, 52.0, -45.0, 70.0)
-    headstock = Box(-55.0, -45.0, -160.0, 55.0, 58.0, -68.0)
-    spindle_collar = CylinderZ(-68.0, 22.0, -52.0, 22.0)
+    base = box(-80.0, -105.0, -165.0, 95.0, -68.0, 75.0)
+    ways = box(-48.0, -68.0, -160.0, 52.0, -45.0, 70.0)
+    headstock = box(-55.0, -45.0, -160.0, 55.0, 58.0, -68.0)
+    spindle_collar = cylinder(-68.0, 22.0, -52.0)
 
     fixed_frame = Collection([
         Color(enamel_dark, [base, ways]),
@@ -62,18 +65,17 @@ def build_model():
     stock_radius = 16.0
     stock_front_z = 20.0
 
-    chuck_body = Color(steel_bright, [CylinderZ(-52.0, 40.0, chuck_face_z, 40.0)])
+    chuck_body = Color(steel_bright, [cylinder(-52.0, 40.0, chuck_face_z)])
 
     jaws = []
     for idx in range(3):
-        grip_step = Box(-6.0, stock_radius, chuck_face_z - 5.0, 6.0, stock_radius + 11.0, chuck_face_z + 8.0)
-        heel = Box(-6.0, stock_radius + 9.0, chuck_face_z - 10.0, 6.0, 38.0, chuck_face_z + 2.0)
+        grip_step = box(-6.0, stock_radius, chuck_face_z - 5.0, 6.0, stock_radius + 11.0, chuck_face_z + 8.0)
+        heel = box(-6.0, stock_radius + 9.0, chuck_face_z - 10.0, 6.0, 38.0, chuck_face_z + 2.0)
         jaws.append(Rotate([Color(jaw_steel, [grip_step, heel])], idx * 120.0, 0.0, 0.0, 1.0))
 
-    clamped_bar = Color(
-        stock_steel,
-        [CylinderZ(chuck_face_z - grip_length, stock_radius, stock_front_z, stock_radius)],
-    )
+    part = finished_part()
+    part = Translate([part], 0.0, 0.0, stock_front_z) if part else cylinder(chuck_face_z - grip_length, stock_radius, stock_front_z)
+    clamped_bar = Color(stock_steel, [part])
 
     spindle_group = HalRotate(
         [chuck_body, Collection(jaws), clamped_bar],
@@ -86,15 +88,15 @@ def build_model():
     )
 
     # Moving Z carriage, X cross-slide & 6-station indexing disc turret
-    saddle = Color(enamel_dark, [Box(-40.0, -48.0, -32.0, 88.0, -28.0, 32.0)])
-    cross_slide = Color(jaw_steel, [Box(-10.0, -28.0, -22.0, 92.0, -10.0, 22.0)])
+    saddle = Color(enamel_dark, [box(-40.0, -48.0, -32.0, 88.0, -28.0, 32.0)])
+    cross_slide = Color(jaw_steel, [box(-10.0, -28.0, -22.0, 92.0, -10.0, 22.0)])
 
     turret_radius = 34.0
-    turret_hub = Color(turret_anodized, [CylinderZ(-18.0, turret_radius, 18.0, turret_radius)])
+    turret_hub = Color(turret_anodized, [cylinder(-18.0, turret_radius, 18.0)])
     stations = []
     for idx in range(6):
-        holder = Color(jaw_steel, [Box(-turret_radius - 18.0, -5.0, -6.0, -turret_radius + 4.0, 5.0, 6.0)])
-        tip = Color(carbide_gold, [Box(-turret_radius - 22.0, -2.0, -2.5, -turret_radius - 17.0, 2.0, 2.5)])
+        holder = Color(jaw_steel, [box(-turret_radius - 18.0, -5.0, -6.0, -turret_radius + 4.0, 5.0, 6.0)])
+        tip = Color(carbide_gold, [box(-turret_radius - 22.0, -2.0, -2.5, -turret_radius - 17.0, 2.0, 2.5)])
         stations.append(Rotate([holder, tip], idx * 60.0, 0.0, 0.0, 1.0))
 
     turret_disc = Translate(
