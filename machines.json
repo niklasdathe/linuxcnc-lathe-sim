@@ -29,8 +29,7 @@
       "vismach": true,
       "step": {
         "manifest": "models/step/modulathe_v2/manifest.json",
-        "parts": "models/step/modulathe_v2/parts",
-        "chuck": "models/step/chuck125_vevor/chuck125_vevor.step"
+        "parts": "models/step/modulathe_v2/parts"
       }
     },
     "haas-desktop-lathe": {
