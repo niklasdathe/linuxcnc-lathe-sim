@@ -92,6 +92,15 @@ def test_boring_and_parting():
     assert load.outer[100] == 20.0, "the groove is as wide as the blade"
 
 
+def test_a_blade_fed_into_the_face_cuts_over_its_width():
+    # Reference: Kienzle; a 3 mm face grooving blade with its inner corner at r 12, then 2 mm further in.
+    load = bar()
+    first = cut(load, (1.0, 12.0), (-2.0, 12.0), 0.05, 1000.0, width=3.0)
+    assert first[-20][0] == pytest.approx(kienzle_nm(3.0, 0.05, 13.5), rel=0.01)
+    second = cut(load, (1.0, 10.0), (-2.0, 10.0), 0.05, 1000.0, width=3.0)
+    assert second[-20][0] == pytest.approx(kienzle_nm(2.0, 0.05, 11.0), rel=0.01)
+
+
 def test_volume_removed_is_pappus():
     # Reference: Pappus: work = kc * volume, with the volume of the ring turned off.
     load, ap, f, rpm = bar(), 1.0, 0.2, 1000.0
