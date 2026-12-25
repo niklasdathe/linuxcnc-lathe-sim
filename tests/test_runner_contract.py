@@ -55,6 +55,22 @@ def test_run_sim_contract_and_soft_limit_flag(lcnc, tmp_path):
     assert SIM_KEYS <= set(bad) and bad["ok"] is False and bad["soft_limit_error"] is True
 
 
+def test_run_sim_answers_two_stops_in_a_row(lcnc, tmp_path):
+    # Reference: ISO 6983-1, M00 (program stop): the program goes on only when the operator starts it again, so a
+    # program with four stops ends after four answers. Work held in the tailstock asks twice in a row: the centre
+    # in, then the next tool by hand.
+    p = tmp_path / "stops.ngc"
+    p.write_text("G21 G18 G90 G54 G8\nM05\n(CENTRE IN)\nM00\nM05\n(LOAD T1)\nM00\nG0 X20 Z5\n"
+                 "M05\nM00\nM05\nM00\nG0 X21\nM2\n", encoding="utf-8")
+    o = subprocess.run([sys.executable, os.path.join(REPO, "runner", "run_sim.py"), "--linuxcnc-dir", lcnc,
+                        "--ini", os.path.join(REPO, MACHINES["modulathe-v2"]["ini"]), "--ngc", str(p),
+                        "--g54-x", "0", "--g54-z", "0", "--feed-override", "100", "--timeout", "30"],
+                       capture_output=True, text=True)
+    data = json.loads(o.stdout)
+    assert data["ok"] and not data["timed_out"], data
+    assert data["m00_pauses"] == 4
+
+
 def test_run_headless_cli_still_works(lcnc):
     # Reference: sample program semantics: 01_facing_and_od_turn.ngc commands T1 then T2.
     out = subprocess.run([sys.executable, os.path.join(REPO, "runner", "run_headless.py"),
