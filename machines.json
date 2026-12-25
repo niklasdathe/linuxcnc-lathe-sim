@@ -71,7 +71,7 @@
       "tool_table": "configs/intui_lathe/tool.tbl",
       "toolchange": "turret-8station",
       "vismach": true,
-      "meshes": "vismach/models/intui_lathe"
+      "exported": "vismach/models/intui_lathe"
     }
   }
 }

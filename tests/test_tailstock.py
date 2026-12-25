@@ -55,24 +55,30 @@ def test_sizes_are_those_of_the_solids():
     assert span(disc, 2) == pytest.approx((T.disc_front, T.disc_back), abs=0.05)
     # its lugs behind the shanks are flat towards the spindle axis, the furthest it reaches at a working station
     assert T.lug_reach == pytest.approx(max(reach(k) for k in range(8)), abs=0.05)
+    # hollowed in front of the quill: no corner of the lugs meets it before the bottom of the hollow does
+    quill = T.quill_d / 2.0
+    meets = max(x + math.sqrt(quill**2 - y**2) for k in range(8) for x, y in towards(k) if abs(y) < quill)
+    assert T.lug_hollow - 1.0 < meets - quill <= T.lug_hollow
     assert T.disc_d / 2.0 == pytest.approx(max(reach(k, T.lug_back + 0.05) for k in range(8)), abs=0.05)
     assert span(lip, 0)[0] == pytest.approx(T.index_x - T.slide_reach, abs=0.01)
     assert span(lip, 2) == pytest.approx((T.slide_front, T.slide_back), abs=0.01)
 
 
-def reach(station: int, beyond: float = 0.0) -> float:
-    """How far the disc reaches from the index axis towards a quill 35 wide, with a station at work; only what
-    lies behind `beyond`."""
+def towards(station: int, beyond: float = 0.0) -> list[tuple[float, float]]:
+    """The disc's corners with a station at work: how far from the index axis towards the spindle axis, and how
+    far beside it; only what lies behind `beyond`."""
     turn = math.radians(MANIFEST["turret"]["station_deg"] * station)
-    out = 0.0
+    out = []
     for px, py, pz in vertices("turret_disc", "turret_disc"):
-        if pz <= beyond:
-            continue
-        dx = px - T.index_x
-        x, y = dx * math.cos(turn) - py * math.sin(turn), dx * math.sin(turn) + py * math.cos(turn)
-        if abs(y) <= T.quill_d / 2.0:
-            out = max(out, -x)
+        if pz > beyond:
+            dx = px - T.index_x
+            out.append((py * math.sin(turn) - dx * math.cos(turn), dx * math.sin(turn) + py * math.cos(turn)))
     return out
+
+
+def reach(station: int, beyond: float = 0.0) -> float:
+    """How far the disc reaches from the index axis towards a quill 35 wide."""
+    return max((x for x, y in towards(station, beyond) if abs(y) <= T.quill_d / 2.0), default=0.0)
 
 
 def test_two_stops_in_a_row_are_both_answered():
@@ -90,25 +96,25 @@ def test_room_is_the_distance_along_the_rail():
     # ends at 192.5 and the slide behind it at 314.5.
     z = T.jaw_z + 80.0
     assert T.room(0.0, z, 200.0, 6.0) == pytest.approx(200.0 - 6.0 - 192.5)
-    # run out it overlaps, least across: the disc's edge is 10 mm from the axis, the quill's 17.5
-    assert T.room(0.0, z, 200.0, 23.0) == pytest.approx(10.0 - 17.5)
+    # run out it overlaps, least across: the hollow of the lugs is 16 mm from the axis, the quill's edge 17.5
+    assert T.room(0.0, z, 200.0, 23.0) == pytest.approx(16.0 - 17.5)
+    # and 2 mm further out it is free (IntuiLATHE turret.yaml: the quill passes from a radius of 2 mm on)
+    assert T.room(2.0, z, 200.0, 23.0) == pytest.approx(0.5)
     # tip 40 mm out: the disc's edge is at 50, beside the head, 50 - 39 and 50 - 34 from it, 50 - 17.5 from the quill
     assert T.room(40.0, z, 180.0, 23.0) == pytest.approx(50.0 - 34.0)
     assert T.room(40.0, z, 130.0, 4.0) == pytest.approx(50.0 - 39.0)
-    # a drill stands on the axis at X -32: the slide's edge passes the column, and only the rail is left
+    # a drill stands on the axis at X -32: the slide's edge, 90 - 65 mm from the axis at X 0, stays 29 mm beside the column
     assert T.room(-32.0, z, *PARKED) == pytest.approx(440.0 - 314.5)
-    assert T.room(-32.0, z, 310.0, 4.0) == pytest.approx(310.0 - 314.5)
-    # at X 0 it stays 2 mm beside the column
-    assert T.room(0.0, z, 310.0, 4.0) == pytest.approx(2.0)
+    assert T.room(-32.0, z, 310.0, 4.0) == pytest.approx(90.0 - 32.0 - 65.0 + 36.0)
+    assert T.room(0.0, z, 310.0, 4.0) == pytest.approx(90.0 - 65.0 + 36.0)
 
 
-def test_parked_is_clear_of_outside_tools_but_not_of_long_drilled_work():
-    # Reference: the solids (moved in 3D by IntuiCAM's `tailstock_place` test): with a drill at work the slide
-    # meets the parked tailstock from 280 mm on the scale on, though the Z axis goes to 335.
+def test_parked_is_clear_of_the_turret_wherever_it_goes():
+    # Reference: the solids (moved in 3D by IntuiCAM's `tailstock_place` test, a drill at work included): since the
+    # sheet over the X slide ends 25 mm from the axis, nothing on the slide reaches the parked tailstock.
     zs = [T.jaw_z + 2.5 + k for k in range(259)]
-    assert min(T.room(x, z, *PARKED) for x in (0.0, 20.0, 60.0) for z in zs) >= 2.0
-    first = next(z for z in zs if T.room(-32.0, z, *PARKED) < 0.0)
-    assert first - T.jaw_z + T.jaw_face == pytest.approx(280.0, abs=1.0)
+    assert min(T.room(x, z, *PARKED) for x in (-32.0, 0.0, 20.0, 60.0) for z in zs) >= 2.0
+
 
 
 PROGRAM = """(TAILSTOCK MUST STAND AT 440. ON ITS SCALE, QUILL BACK)
