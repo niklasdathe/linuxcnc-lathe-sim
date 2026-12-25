@@ -232,7 +232,7 @@ def main():
             )
 
     comp = {"x_pos": 0.0, "z_pos": 0.0, "spindle_rev": 0.0, "tool_station": 0.0, "turret_angle": 0.0, "turret_lift": 0.0,
-            "tailstock_shift": 0.0, "quill_shift": 0.0}
+            "tailstock_shift": 0.0, "quill_shift": 0.0, "lid_angle": 0.0}
     if isinstance(getattr(sys.modules["hal"], "component", None), type) and issubclass(
         sys.modules["hal"].component, dict
     ):

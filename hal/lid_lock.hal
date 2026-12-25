@@ -1,0 +1,39 @@
+# Lid of the Intui lathe with its latch and two sensors (lid_lock.py) and the simulated mechanism (lid_sim.py),
+# after core_xz_lathe.hal, intui_turret.hal and spindle_load.hal.
+# Original configuration (proprietary, see LICENSE).
+
+loadusr -Wn lid-sim [PYTHON_HAL]PYTHON [PYTHON_HAL](DIR)/lid_sim.py
+loadusr -Wn lid     [PYTHON_HAL]PYTHON [PYTHON_HAL](DIR)/lid_lock.py
+
+net spindle-actual-rpm => lid-sim.rpm
+net lid-magnet      lid-sim.magnet      => lid.magnet
+net lid-latch       lid-sim.latch       => lid.latch
+net lid-encoder-rpm lid-sim.encoder-rpm => lid.rpm
+net lid-drive-still lid-sim.drive-still => lid.drive-still
+net lid-unlock      lid.unlock          => lid-sim.coil
+net load-vx => lid.vx
+net load-vz => lid.vz
+net turret-machine-on => lid.on
+
+# stop button, a lid that comes open and a faulty sensor: into the emergency stop
+loadrt and2 names=lid_estop,lid_home
+addf lid_estop servo-thread
+unlinkp iocontrol.0.emc-enable-in
+net estop-loop => lid_estop.in0
+net estop-reset-ask iocontrol.0.user-request-enable => lid.reset
+net lid-enable lid.enable => lid_estop.in1
+net estop-ok lid_estop.out => iocontrol.0.emc-enable-in
+
+# lid not shut: nothing moves
+loadrt or2 names=lid_feed
+loadrt not names=lid_free
+addf lid_feed servo-thread
+addf lid_free servo-thread
+unlinkp motion.feed-inhibit
+net turret-hold-motion => lid_feed.in0
+net lid-hold lid.hold => lid_feed.in1 spindle.0.inhibit motion.jog-inhibit motion.homing-inhibit lid_free.in
+net hold-motion lid_feed.out => motion.feed-inhibit
+
+# the button that homes the turret works with the lid shut only
+net lid-is-free lid_free.out => lid_home.in0
+addf lid_home servo-thread

@@ -17,7 +17,7 @@ Groups: `static` stands still, `tailstock` where `tailstock.position` has it (0 
 its quill run out by `quill_shift` on top, `spindle` turns, `carriage_z` moves
 in Z, `cross_slide_x` in X and Z, `turret_disc` and `turret_tools` ride on the cross slide and turn and lift
 with the simulated turret (`turret-sim.angle`, `.lift`), `bellows` are stretched between their two ends.
-The lid is not shown unless VISMACH_LID=1. The bar in the chuck is a simulation choice.
+The lid turns about its hinge with `lid-sim.angle`; it is not shown unless VISMACH_LID=1. The bar in the chuck is a simulation choice.
 """
 
 import json
@@ -35,8 +35,9 @@ from stl_scene import load_stl  # noqa: E402
 
 MODEL_DIR = os.path.join(HERE, "models", "intui_lathe")
 STOCK_STICKOUT = 100.0  # mm, machine zero in front of the jaws: the longest part held in the chuck alone
+HINGE = (357.54, -56.26)  # x, y of the lid's hinge in the STL frame (IntuiLATHE mechanics/design/enclosure.py, turned())
 GRIP_LENGTH = 19.0  # mm of the bar inside the jaws, which stand 19.5 in front of the chuck body
-PINS = ("x_pos", "z_pos", "spindle_rev", "turret_angle", "turret_lift", "tailstock_shift", "quill_shift")
+PINS = ("x_pos", "z_pos", "spindle_rev", "turret_angle", "turret_lift", "tailstock_shift", "quill_shift", "lid_angle")
 QUILL = ("tailstock_quill", "live_centre")  # what the quill carries out of the tailstock's head
 
 
@@ -110,7 +111,9 @@ def build_model(comp=None, markers=None):
     tailstock = HalTranslate([group("tailstock", skip=QUILL), quill], comp, "tailstock_shift", 0.0, 0.0, 1.0)
     standing = [group("static"), tailstock, spindle]
     if os.environ.get("VISMACH_LID") == "1":
-        standing.append(group("lid"))
+        lid = Translate([group("lid")], -HINGE[0], -HINGE[1], 0.0)
+        lid = HalRotate([lid], comp, "lid_angle", -1.0, 0.0, 0.0, 1.0)
+        standing.append(Translate([lid], *HINGE, 0.0))
     standing = Translate(standing, 0.0, 0.0, -STOCK_STICKOUT)
 
     # The simulated turret counts its angle up with the station; the disc turns negative about +Z.
