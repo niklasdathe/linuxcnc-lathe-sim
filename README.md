@@ -66,7 +66,7 @@ here (see *Spindle load* below). Travel, rapids (10 m/min), accelerations
 (2 m/s²) and the spindle ramp (2000 rpm/s) come from IntuiLATHE `mechanics/design/motion.json`, where they are calculated
 against the chosen motors and screws. Nothing is measured.
 
-The tool table is the lathe's own standard set (IntuiLATHE `mechanics/params/tools.yaml`): seven tools and eleven swap parts.
+The tool table is the lathe's own standard set (IntuiLATHE `mechanics/params/tools.yaml`, 0.3.0): seven tools, T2 for the free station and nineteen swap parts.
 `P` is the station. A swap part has its own number and the station of the tool it replaces, so `T6 M6`, `T11 M6` does not turn the
 disc: the drill is changed by hand, and the program has to stop for it (IntuiCAM posts that stop).
 
