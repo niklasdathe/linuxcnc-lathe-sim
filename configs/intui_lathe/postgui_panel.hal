@@ -5,7 +5,13 @@ net turret-station        => pyvcp.station
 net turret-locked  turret.locked  => pyvcp.locked
 net turret-moving  turret.moving  => pyvcp.moving
 net turret-faulted turret.faulted => pyvcp.faulted
-net turret-home    pyvcp.home     => turret.home
+net turret-home-ask pyvcp.home   => lid_home.in1
+net turret-home    lid_home.out   => turret.home
+
+net lid-ask    pyvcp.lid-ask  => lid.ask
+net lid-lift   pyvcp.lid-lift => lid-sim.open
+net stop-press pyvcp.stop     => lid.stop
+net lid-shut   lid.shut       => pyvcp.lid-shut
 
 net load-percent spindle-load.percent => pyvcp.load
 net load-torque  spindle-load.torque  => pyvcp.torque

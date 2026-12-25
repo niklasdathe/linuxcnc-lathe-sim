@@ -134,6 +134,25 @@ The runners do what the operator does: at each `M0` they put it where the progra
 
 ![A shaft in the tailstock: parked, at 244, and 15 mm too near](docs/images/tailstock-place.png)
 
+### Lid of the Intui lathe
+
+The lid has a cheap electric latch with a contact and a magnet sensor (IntuiLATHE `mechanics/docs/safety.md`). `hal/lid_lock.py` is
+the control's side, `hal/lid_sim.py` plays latch, sensors and hinge. In AXIS: `Unlock`, then `Lift lid`.
+
+- **The latch opens only when the chuck stands:** encoder and drive must both say so, the slides stand and no program runs.
+- **Lid not shut: nothing moves.** Whatever is started then is ended, so shutting the lid never starts anything. The
+  lathe stays switched on and homed. At an `M0` the lid may be opened and shut, and the program goes on with cycle start.
+- **Both sensors must change each time the lid opens.** One that does not has been tricked or is broken: emergency stop until a
+  later opening shows both change. Both tricked at once are found only at the next opening.
+- **Torn open or stop button in:** emergency stop.
+- **Tricks to try** (`halcmd setp`): `lid-sim.taped-magnet`, `.bridge`, `.force`, `.encoder-dead`, `.drive-lies`.
+- **After switching on**, `[LID] TEST_AT_START = 1` asks to unlock and shut the lid once, which tries both sensors. The real lathe
+  must have 1; the simulator has 0 so that programs run unattended.
+- **Pins** for other screens: `lid.ask`, `lid.stop`, `lid.shut`, `lid.state` (0 shut, 1 waits for the chuck, 2 latch open, 3 open,
+  4 sensors to be tried, 5 sensor fault, 6 stop button, 7 came open by itself).
+
+![Asked at 3500 rpm, it opens once the chuck stands](docs/images/issues/lid/lid-opens-when-the-chuck-stands.png)
+
 ## HAL Architecture (`hal/`)
 
 | File | Responsibility |
@@ -143,6 +162,7 @@ The runners do what the operator does: at each `M0` they put it where the progra
 | `manual_toolchange.hal` | Non-blocking QCTP handshake & `conv_sint_real` station float for Vismach |
 | `intui_turret.hal` | Intui lathe's turret: sequence (`intui_turret.py`), motor (`simple_tp`) and simulated mechanism (`intui_turret_sim.py`) |
 | `tailstock.hal` | Intui lathe's tailstock (`tailstock.py`): its position as an input, off when the turret meets it |
+| `lid_lock.hal` | Intui lathe's lid: latch, sensors and stop button (`lid_lock.py`), simulated latch and hinge (`lid_sim.py`), inhibits and emergency stop |
 | `spindle_load.hal` | Intui lathe's motor load from the cut (`spindle_load.py`), drop of speed and drive fault |
 | `turret_6station.hal` | 6-station turret handshake & `conv_sint_real` station float |
 | `probe_sim.hal` | `motion.probe-input` signal hook for `G38.2` datum probing |
@@ -252,6 +272,7 @@ standard, a closed form, the LinuxCNC documentation, or a known implementation).
 | `test_toolchange.py` | `T n M6` sequences: tool in spindle and `tool-station-real` follow the commanded order on manual QCTP and the 6-station turret | LinuxCNC G-code (T/M6) and iocontrol docs |
 | `test_intui_turret.py` | Intui turret: change times for 1 to 7 stations, order of the phases, one direction of turning, homing after power loss, every fault, pocket = station; the logic without LinuxCNC and the same live | IntuiLATHE `turret/calc.py` closed form and README; LinuxCNC iocontrol, motion and tool table docs; behaviour after a fault: regression only |
 | `test_tailstock.py` | Tailstock: sizes, room to turret and slide, orders at the stops; live: off when the turret meets it, the stops move it | the lathe's solids (`vismach/models/intui_lathe`), closed form, LinuxCNC motion docs |
+| `test_lid.py` | Lid: locked until encoder and drive say the chuck stands, nothing starts while it is open or by shutting it, taped magnet, bridged wires, try after switching on, torn open, stop button; the logic alone and live | ISO 14119, ISO 12100 (clauses unverified), IntuiLATHE `docs/safety.md`, LinuxCNC motion and iocontrol docs; times: regression only |
 | `test_spindle_load.py` | Torque of turning, facing, boring and parting; energy of a pass; depths the motor holds; rated curve; live: steady pass, trip, drop of speed, no load for threads or without stock, `run_sim.py` key and its options for bar and blades | Kienzle's law, Sandvik power formula, Pappus, IntuiLATHE `design/README.md`, IntuiCAM profile; trip time: regression only |
 | `test_threading.py` | G33: dZ/drev = pitch within 1 % and total revs = travel/pitch; G76: pass count from the documented depth law `J*n^(1/R)` (+H spring passes), pitch within 2 % | LinuxCNC G33/G76 docs, ISO 68-1/261 |
 | `test_touch_cup.py` | The simulated cup closes where flat tools of known shape touch it (closed form), and `G38.2` stops there in LinuxCNC | plane geometry; LinuxCNC G38.x docs |
