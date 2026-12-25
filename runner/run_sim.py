@@ -469,7 +469,6 @@ def run_driver(cfg_path: str) -> int:
                 set_trace_enable(True)
             c.auto(linuxcnc.AUTO_RUN, 0)
             saw_active = False
-            was_paused = False
             poll_dt = 0.002 if feed_override <= 1.5 else 0.01
             start_t = time.monotonic()
             deadline = start_t + timeout
@@ -480,11 +479,10 @@ def run_driver(cfg_path: str) -> int:
                 record_sample(track_motion=True)
 
                 paused = bool(s.paused or s.interp_state == linuxcnc.INTERP_PAUSED)
-                if paused and not was_paused:
+                if operator.new_stop(paused, s.current_line):
                     m00_pauses += 1
                     operator.at_stop()
                     c.auto(linuxcnc.AUTO_RESUME)
-                was_paused = paused
 
                 active = (
                     s.interp_state != linuxcnc.INTERP_IDLE
