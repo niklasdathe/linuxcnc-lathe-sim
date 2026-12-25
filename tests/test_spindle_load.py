@@ -177,14 +177,44 @@ def test_live_threads_and_no_stock_carry_no_load(sim):
     assert r["ok"] and max(r["series"]["sig"]["spindle-load.torque"]) == 0.0, r["errors"]
 
 
-def test_run_sim_reports_the_peak_load(lcnc, tmp_path):
-    # Reference: Kienzle: 1 mm deep at 0.1 mm per turn from D40.
-    ngc = tmp_path / "p.ngc"
-    ngc.write_text(HEAD + "F0.1\nG0 X19 Z1\nG1 Z-5\nG0 X25\nM5\nM2\n", encoding="utf-8")
+def run_sim(lcnc, tmp_path, ngc, *options):
+    prog = tmp_path / "p.ngc"
+    prog.write_text(ngc, encoding="utf-8")
     out = subprocess.run([sys.executable, os.path.join(REPO, "runner", "run_sim.py"), "--linuxcnc-dir", lcnc,
                           "--ini", os.path.join(REPO, "configs", "intui_lathe", "intui_lathe_headless.ini"),
-                          "--ngc", str(ngc), "--tool-table", os.path.join(REPO, "configs", "intui_lathe", "tool.tbl"),
-                          "--feed-override", "1", "--stock-diameter", "40"], capture_output=True, text=True, check=False)
-    res = json.loads(out.stdout)
+                          "--ngc", str(prog), "--tool-table", os.path.join(REPO, "configs", "intui_lathe", "tool.tbl"),
+                          "--feed-override", "1", "--stock-diameter", "40", *options], capture_output=True, text=True, check=False)
+    return json.loads(out.stdout)
+
+
+def test_run_sim_reports_the_peak_load(lcnc, tmp_path):
+    # Reference: Kienzle: 1 mm deep at 0.1 mm per turn from D40.
+    res = run_sim(lcnc, tmp_path, HEAD + "F0.1\nG0 X19 Z1\nG1 Z-5\nG0 X25\nM5\nM2\n")
     assert res["ok"], res["errors"]
     assert res["spindle_load_peak_percent"] == pytest.approx(100.0 * kienzle_nm(1.0, 0.1, 19.5) / 6.13, rel=0.05)
+
+
+def test_run_sim_takes_the_bars_material(lcnc, tmp_path):
+    # Reference: Kienzle with brass, group 27 of VDI 3323: kc1.1 700 N/mm2, mc 0.27 (ISCAR catalogue, page 1112).
+    # The same demo trips the drive in C45 (test_live_overload_trips_the_drive_and_stops_the_machine).
+    with open(os.path.join(REPO, "nc_files", "intui_lathe", "overload_demo.ngc"), encoding="utf-8") as fh:
+        res = run_sim(lcnc, tmp_path, fh.read(), "--stock-kc11", "700", "--stock-mc", "0.27")
+    want = 700.0 * 1.5 * 0.25 ** (1.0 - 0.27) * 18.75 * 1e-3  # second pass: 1.5 mm deep from D39
+    assert res["ok"], res["errors"]
+    assert res["spindle_load_peak_percent"] == pytest.approx(100.0 * want / 6.13, rel=0.05)
+
+
+@pytest.mark.parametrize("blades, width", [("1:3", 3.0), ("", CFG.edge_mm)])
+def test_run_sim_takes_the_blades(lcnc, tmp_path, blades, width):
+    # Reference: Kienzle: a plunge cuts over the width of the blade; a tool that is no blade over its longest edge.
+    res = run_sim(lcnc, tmp_path, HEAD + "F0.03\nG0 X21 Z-20\nG1 X17\nG0 X25\nM5\nM2\n", "--blades", blades)
+    assert res["ok"], res["errors"]
+    assert res["spindle_load_peak_percent"] == pytest.approx(100.0 * kienzle_nm(width, 0.03, 20.0) / 6.13, rel=0.05)
+
+
+@pytest.mark.parametrize("options", [("--stock-kc11", "700"), ("--stock-kc11", "0", "--stock-mc", "0.2"), ("--blades", "3")])
+def test_run_sim_refuses_half_a_material(options):
+    # No outside reference: regression test of the options.
+    out = subprocess.run([sys.executable, os.path.join(REPO, "runner", "run_sim.py"), "--ini", "x", "--ngc", "x",
+                          "--stock-diameter", "40", *options], capture_output=True, text=True, check=False)
+    assert out.returncode == 2 and options[0] in out.stderr
