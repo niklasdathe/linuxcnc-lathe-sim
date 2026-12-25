@@ -22,8 +22,11 @@ use std::sync::{Arc, Mutex, OnceLock};
 use intuicam_geom::DVec3;
 use intuicam_io::step::{surface_of, Brep};
 
-/// The solids of a file, read as IntuiCAM reads them.
-fn read(path: &str) -> Result<Vec<Brep>, String> {
+/// The solids of a file, or why it could not be read.
+type Part = Result<Vec<Brep>, String>;
+
+/// Reads a file as IntuiCAM does.
+fn read(path: &str) -> Part {
     let solids = intuicam_io::load_step_breps(std::path::Path::new(path))?;
     Ok(solids.into_iter().map(|(_, brep)| brep).collect())
 }
@@ -96,8 +99,7 @@ fn answer(index: u32, chord: f32, s: &Surfaces) -> std::io::Result<()> {
 
 fn main() {
     let files: Vec<String> = std::env::args().skip(1).collect();
-    let parts: Arc<Vec<OnceLock<Result<Vec<Brep>, String>>>> =
-        Arc::new(files.iter().map(|_| OnceLock::new()).collect());
+    let parts: Arc<Vec<OnceLock<Part>>> = Arc::new(files.iter().map(|_| OnceLock::new()).collect());
     let files = Arc::new(files);
     let (ask, asked) = channel::<(usize, f32)>();
     let asked = Arc::new(Mutex::new(asked));
