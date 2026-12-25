@@ -18,6 +18,7 @@ HALFILE = ../../hal/sim_spindle_encoder.hal
 HALFILE = ../../hal/intui_turret.hal
 HALFILE = ../../hal/spindle_load.hal
 HALFILE = ../../hal/tailstock.hal
+HALFILE = ../../hal/lid_lock.hal
 HALFILE = ../../hal/probe_sim.hal
 
 [TRAJ]
@@ -124,6 +125,18 @@ LUG_BACK = 32.0
 SLIDE_FRONT = 40.0
 SLIDE_BACK = 160.0
 SLIDE_REACH = 65.0
+
+# Lid with its latch and two sensors (hal/lid_lock.py), IntuiLATHE mechanics/docs/safety.md. All values chosen; the coil of
+# the latch bears current for less than 5 s (maker).
+[LID]
+STILL_RPM = 3.0
+STILL_S = 0.3
+WAIT_S = 30.0
+PULSE_S = 0.5
+DROP_S = 1.0
+# 1: after switching on, the lid must be unlocked and shut once before anything starts, which tries both sensors. The
+# real lathe must have 1; the simulator starts without it, so that programs run unattended.
+TEST_AT_START = 0
 
 # How the simulated turret (hal/intui_turret_sim.py) is found at power-up. START_LIFTED = 1 is a power
 # loss during a change; START_DEGREES turns the lifted disc past START_STATION.

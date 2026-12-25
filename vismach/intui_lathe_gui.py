@@ -17,8 +17,8 @@ Groups: `static` stands still, `tailstock` where `tailstock.position` has it (0 
 its quill run out by `quill_shift` on top, `spindle` turns, `carriage_z` moves
 in Z, `cross_slide_x` in X and Z, `turret_disc` and `turret_tools` ride on the cross slide and turn and lift
 with the simulated turret (`turret-sim.angle`, `.lift`), `bellows` are stretched between their two ends.
-The lid is not shown unless VISMACH_LID=1. The bar in the chuck is a simulation choice; VISMACH_PART=part.step
-shows a finished part instead, its front face at machine zero.
+The lid turns about its hinge with `lid-sim.angle`; it is not shown unless VISMACH_LID=1. The bar in the chuck
+is a simulation choice; VISMACH_PART=part.step shows a finished part instead, its front face at machine zero.
 """
 
 import json
@@ -36,8 +36,9 @@ from step_scene import StepPart, cylinder, finished_part  # noqa: E402
 
 MODEL_DIR = os.path.join(HERE, "models", "intui_lathe")
 STOCK_STICKOUT = 100.0  # mm, machine zero in front of the jaws: the longest part held in the chuck alone
+HINGE = (357.54, -56.26)  # x, y of the lid's hinge in the model's frame (IntuiLATHE mechanics/design/enclosure.py, turned())
 GRIP_LENGTH = 19.0  # mm of the bar inside the jaws, which stand 19.5 in front of the chuck body
-PINS = ("x_pos", "z_pos", "spindle_rev", "turret_angle", "turret_lift", "tailstock_shift", "quill_shift")
+PINS = ("x_pos", "z_pos", "spindle_rev", "turret_angle", "turret_lift", "tailstock_shift", "quill_shift", "lid_angle")
 QUILL = ("tailstock_quill", "live_centre")  # what the quill carries out of the tailstock's head
 
 
@@ -101,7 +102,10 @@ def build_model(comp=None, markers=None):
         body = Color(rgb(q["color"]), [StepPart(os.path.join(MODEL_DIR, "bellows", name + ".step"))])
         if q["axis"] == "z":  # from the saddle to the right wall, drawn in the machine frame
             return Stretch([body], comp, "z", q["length"], lambda c: (q["near_at"] + c["z_pos"], q["far_at"] - STOCK_STICKOUT))
-        return Stretch([body], comp, "x", q["length"], lambda c: (q["near_at"] + c["x_pos"], q["far_at"]))
+        # between saddle and cross slide, drawn on the saddle
+        near, far = (float(q[end] == "cross_slide_x") for end in ("near_in", "far_in"))
+        return Stretch([body], comp, "x", q["length"],
+                       lambda c: (q["near_at"] + near * c["x_pos"], q["far_at"] + far * c["x_pos"]))
 
     tooltip, work = Capture(), Capture()
     grip = manifest["jaw_grip_radius"]
@@ -113,7 +117,9 @@ def build_model(comp=None, markers=None):
     tailstock = HalTranslate([group("tailstock", skip=QUILL), quill], comp, "tailstock_shift", 0.0, 0.0, 1.0)
     standing = [group("static"), tailstock, spindle]
     if os.environ.get("VISMACH_LID") == "1":
-        standing.append(group("lid"))
+        lid = Translate([group("lid")], -HINGE[0], -HINGE[1], 0.0)
+        lid = HalRotate([lid], comp, "lid_angle", -1.0, 0.0, 0.0, 1.0)
+        standing.append(Translate([lid], *HINGE, 0.0))
     standing = Translate(standing, 0.0, 0.0, -STOCK_STICKOUT)
 
     # The simulated turret counts its angle up with the station; the disc turns negative about +Z.
@@ -124,8 +130,9 @@ def build_model(comp=None, markers=None):
     disc = HalTranslate([disc], comp, "turret_lift", 0.0, 0.0, -1.0)
     disc = Translate([disc], axis, 0.0, 0.0)
 
+    x_bellows = [b["part"] for b in manifest["bellows"] if b["axis"] == "x"]
     x_stage = HalTranslate([group("cross_slide_x"), disc, tooltip], comp, "x_pos", 1.0, 0.0, 0.0)
-    z_stage = HalTranslate([group("carriage_z"), bellows("bellows_x"), x_stage], comp, "z_pos", 0.0, 0.0, 1.0)
+    z_stage = HalTranslate([group("carriage_z"), *map(bellows, x_bellows), x_stage], comp, "z_pos", 0.0, 0.0, 1.0)
 
     # The work frame does not turn with the spindle, so the trace shows the X/Z path.
     model = Collection([standing, bellows("bellows_z"), z_stage, work])
