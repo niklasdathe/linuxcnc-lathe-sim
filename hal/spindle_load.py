@@ -95,14 +95,13 @@ class SpindleLoad:
     def _pass(self, r: float, z: float, vx: float, vz: float, q: int, width: float) -> tuple[float, float]:
         """Chip section per second (mm^2/s) and its mean radius with the tip at (z, r); removes the material."""
         inside, left = q in (3, 4), q in (1, 4)
-        edge = self.cfg.edge_mm
         cells = self._cells(z - width, z) if left else self._cells(z, z + width)
         rate = moment = 0.0
         # feeding along Z: the material above (outside) or below (inside) the tip, one cell ahead
         if (vz > 0.0) if left else (vz < 0.0):
             for k in self._cells(z, z + CELL) if left else self._cells(z - CELL, z):
                 a, b = (self.inner[k], min(r, self.outer[k])) if inside else (max(r, self.inner[k]), self.outer[k])
-                w = min(b - a, edge)
+                w = min(b - a, width)  # a blade fed along Z (face grooving) cuts over its own width
                 if w > 1e-6:
                     rate = w * abs(vz)
                     moment = rate * (b - w / 2.0 if inside else a + w / 2.0)
