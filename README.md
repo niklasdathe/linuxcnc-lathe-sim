@@ -40,7 +40,7 @@ Machines, chucks, tools and bars are STEP files (exact surfaces); there are no S
 `vismach/step_surfaces`, reads them with [solidcore](https://github.com/tangency-labs/solidcore), the kernel of SolidCraft, and
 keeps the exact solids while a scene runs. OpenGL can only draw triangles, so the scene asks the program for them as finely as the
 picture needs: at most a quarter of a pixel off the true surface, with the exact normal at every corner and the edges of the solid as
-lines. A part seen larger is asked for again, finer. Nothing is written to disk.
+lines. A part seen larger is asked for again, finer. The triangles are never stored.
 
 ![The turret drawn from STL and from STEP](docs/images/step-closeup.png)
 
