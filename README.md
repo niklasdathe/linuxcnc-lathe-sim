@@ -114,8 +114,14 @@ loses speed above three times the rated torque. A tripped drive switches the mac
   puts in a new bar. X 0 of the program must be the spindle axis.
 - **Try it:** `nc_files/intui_lathe/overload_demo.ngc` on a D40 bar.
 - **Pins** for other screens: `spindle-load.percent`, `.torque`, `.rated`, `.overload` (trip counter, %), `.slip` (rpm lost), `.fault`.
-- **Not estimated:** threads, drills and wear. The material is C45 (`KC11`, `MC`). The time to trip is **assumed** (2 s at peak
-  torque); the maker's curve for this motor is not known here. After a trip, wait a second and switch the machine on again.
+- **Other bars and blades:** the default is steel C45 with the blade T3 (`KC11`, `MC`, `GROOVE_TOOLS` in `[SPINDLE_LOAD]`). For another
+  bar give `run_sim.py` its cutting force values, for another tool table its blades: brass (ISCAR, VDI 3323 group 27) is
+  `--stock-kc11 700 --stock-mc 0.27`, a 3 mm blade in T7 `--blades 7:3`. IntuiCAM knows both for every job.
+
+  ![The same cuts in steel and brass, and parting with and without a blade](docs/images/issues/49/load-by-material.png)
+
+- **Not estimated:** threads, drills and wear. The bar's own inertia is that of steel; it counts only while the speed drops.
+  The time to trip is **assumed** (2 s at peak torque); the maker's curve for this motor is not known here. After a trip, wait a second and switch the machine on again.
 
 ### Tailstock of the Intui lathe
 
@@ -246,7 +252,7 @@ standard, a closed form, the LinuxCNC documentation, or a known implementation).
 | `test_toolchange.py` | `T n M6` sequences: tool in spindle and `tool-station-real` follow the commanded order on manual QCTP and the 6-station turret | LinuxCNC G-code (T/M6) and iocontrol docs |
 | `test_intui_turret.py` | Intui turret: change times for 1 to 7 stations, order of the phases, one direction of turning, homing after power loss, every fault, pocket = station; the logic without LinuxCNC and the same live | IntuiLATHE `turret/calc.py` closed form and README; LinuxCNC iocontrol, motion and tool table docs; behaviour after a fault: regression only |
 | `test_tailstock.py` | Tailstock: sizes, room to turret and slide, orders at the stops; live: off when the turret meets it, the stops move it | the lathe's solids (`vismach/models/intui_lathe`), closed form, LinuxCNC motion docs |
-| `test_spindle_load.py` | Torque of turning, facing, boring and parting; energy of a pass; depths the motor holds; rated curve; live: steady pass, trip, drop of speed, no load for threads or without stock, `run_sim.py` key | Kienzle's law, Sandvik power formula, Pappus, IntuiLATHE `design/README.md`, IntuiCAM profile; trip time: regression only |
+| `test_spindle_load.py` | Torque of turning, facing, boring and parting; energy of a pass; depths the motor holds; rated curve; live: steady pass, trip, drop of speed, no load for threads or without stock, `run_sim.py` key and its options for bar and blades | Kienzle's law, Sandvik power formula, Pappus, IntuiLATHE `design/README.md`, IntuiCAM profile; trip time: regression only |
 | `test_threading.py` | G33: dZ/drev = pitch within 1 % and total revs = travel/pitch; G76: pass count from the documented depth law `J*n^(1/R)` (+H spring passes), pitch within 2 % | LinuxCNC G33/G76 docs, ISO 68-1/261 |
 | `test_touch_cup.py` | The simulated cup closes where flat tools of known shape touch it (closed form), and `G38.2` stops there in LinuxCNC | plane geometry; LinuxCNC G38.x docs |
 | `test_probe.py` | G38.2 contact: #5070=1, #5061/#5063 = trip point in work coordinates (runner HAL probe and repo `probe_sim.hal`); G7 radial result; G38.2 miss = error, G38.3 miss = no error and #5070=0, already tripped = error | LinuxCNC G38.x docs |
