@@ -7,7 +7,7 @@ turret's index axis and the ends of the bellows come from the `manifest.json` wr
 
 Frames
 ------
-STL files: ISO 841 axes, +Z towards the tailstock, +X away from the spindle axis to the turret, +Y out of
+STEP files: ISO 841 axes, +Z towards the tailstock, +X away from the spindle axis to the turret, +Y out of
 the 45 degree bed, z = 0 on the front of the chuck jaws, slides at pose zero (tool tip on x = 0, z = 0).
 Scene: the LinuxCNC machine frame. Machine zero is the tool tip on the spindle axis `STOCK_STICKOUT` mm in
 front of the jaws (`configs/intui_lathe/machine.inc`), so everything that stands still is shifted by
@@ -17,7 +17,8 @@ Groups: `static` stands still, `tailstock` where `tailstock.position` has it (0 
 its quill run out by `quill_shift` on top, `spindle` turns, `carriage_z` moves
 in Z, `cross_slide_x` in X and Z, `turret_disc` and `turret_tools` ride on the cross slide and turn and lift
 with the simulated turret (`turret-sim.angle`, `.lift`), `bellows` are stretched between their two ends.
-The lid is not shown unless VISMACH_LID=1. The bar in the chuck is a simulation choice.
+The lid is not shown unless VISMACH_LID=1. The bar in the chuck is a simulation choice; VISMACH_PART=part.step
+shows a finished part instead, its front face at machine zero.
 """
 
 import json
@@ -26,12 +27,12 @@ import sys
 
 import hal
 from OpenGL.GL import GL_MODELVIEW, glMatrixMode, glPopMatrix, glPushMatrix, glScalef, glTranslatef
-from vismach import Capture, Collection, Color, CylinderZ, HalRotate, HalTranslate, Hud, Rotate, Translate, main
+from vismach import Capture, Collection, Color, HalRotate, HalTranslate, Hud, Rotate, Translate, main
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from stl_scene import load_stl  # noqa: E402
+from step_scene import StepPart, cylinder, finished_part  # noqa: E402
 
 MODEL_DIR = os.path.join(HERE, "models", "intui_lathe")
 STOCK_STICKOUT = 100.0  # mm, machine zero in front of the jaws: the longest part held in the chuck alone
@@ -41,16 +42,16 @@ QUILL = ("tailstock_quill", "live_centre")  # what the quill carries out of the 
 
 
 class Stretch(Collection):
-    """A body 1 mm long along `axis`, x or z, from -1 (near end) to 0 (far end), stretched between two ends.
+    """A body along `axis`, x or z, from -length (near end) to 0 (far end), stretched between two ends.
     `ends(comp)` gives where the near and the far end stand in the parent's frame."""
 
-    def __init__(self, parts, comp, axis, ends):
+    def __init__(self, parts, comp, axis, length, ends):
         super().__init__(parts)
-        self.comp, self.axis, self.ends = comp, axis, ends
+        self.comp, self.axis, self.length, self.ends = comp, axis, length, ends
 
     def apply(self):
         near, far = self.ends(self.comp)
-        k = max(far - near, 1.0)
+        k = max(far - near, 1.0) / self.length
         glMatrixMode(GL_MODELVIEW)
         glPushMatrix()
         if self.axis == "x":
@@ -79,7 +80,7 @@ def hal_component():
 
 def build_model(comp=None, markers=None):
     """The scene. `comp` is the HAL component whose pins drive it (made here when None); `markers` maps a
-    group name to extra scene nodes placed in that group's STL frame, which `runner/vismach_poses.py`
+    group name to extra scene nodes placed in that group's frame, which `runner/vismach_poses.py`
     uses to read the group transforms back."""
     if comp is None:
         comp = hal_component()
@@ -89,7 +90,7 @@ def build_model(comp=None, markers=None):
 
     def group(name, skip=(), only=None):
         parts = [
-            Color(rgb(p["color"]), [load_stl(os.path.join(MODEL_DIR, name, p["part"] + ".stl"))])
+            Color(rgb(p["color"]), [StepPart(os.path.join(MODEL_DIR, name, p["part"] + ".step"))])
             for p in manifest["parts"]
             if p["group"] == name and p["part"] not in skip and (only is None or p["part"] in only)
         ]
@@ -97,14 +98,16 @@ def build_model(comp=None, markers=None):
 
     def bellows(name):
         q = next(b for b in manifest["bellows"] if b["part"] == name)
-        body = Color(rgb(q["color"]), [load_stl(os.path.join(MODEL_DIR, "bellows", name + ".stl"))])
+        body = Color(rgb(q["color"]), [StepPart(os.path.join(MODEL_DIR, "bellows", name + ".step"))])
         if q["axis"] == "z":  # from the saddle to the right wall, drawn in the machine frame
-            return Stretch([body], comp, "z", lambda c: (q["near_at"] + c["z_pos"], q["far_at"] - STOCK_STICKOUT))
-        return Stretch([body], comp, "x", lambda c: (q["near_at"] + c["x_pos"], q["far_at"]))
+            return Stretch([body], comp, "z", q["length"], lambda c: (q["near_at"] + c["z_pos"], q["far_at"] - STOCK_STICKOUT))
+        return Stretch([body], comp, "x", q["length"], lambda c: (q["near_at"] + c["x_pos"], q["far_at"]))
 
     tooltip, work = Capture(), Capture()
     grip = manifest["jaw_grip_radius"]
-    bar = Color((0.79, 0.64, 0.36, 1.0), [CylinderZ(-GRIP_LENGTH, grip, STOCK_STICKOUT, grip)])
+    part = finished_part()
+    part = Translate([part], 0.0, 0.0, STOCK_STICKOUT) if part else cylinder(-GRIP_LENGTH, grip, STOCK_STICKOUT)
+    bar = Color((0.79, 0.64, 0.36, 1.0), [part])
     spindle = HalRotate([group("spindle"), bar], comp, "spindle_rev", 360.0, 0.0, 0.0, 1.0)
     quill = HalTranslate([group("tailstock", only=QUILL)], comp, "quill_shift", 0.0, 0.0, 1.0)
     tailstock = HalTranslate([group("tailstock", skip=QUILL), quill], comp, "tailstock_shift", 0.0, 0.0, 1.0)

@@ -27,13 +27,31 @@ speeds equal IntuiCAM's built-in machine profiles key by key (IntuiCAM's `linuxc
 `tests/test_inis.py::test_profile_matches_intuicam_values`). `bench_linuxcnc` and
 `generic_fanuc` have headless, AXIS, QtDragon and Gmoccapy inis but no Vismach model
 (a ModuLathe model would be misleading for them); `modulathe_v2`, `desktop_turret` and `intui_lathe`
-show the 3D Vismach model. The ModuLathe v2 model is the full ModuLathe assembly (109 STL parts in
-`vismach/models/modulathe_v2/<group>/`, exported by IntuiCAM from the MIT ModuLathe
-FreeCAD files; see its `SOURCE.md`), with the tool tip at machine zero on the stock's front face.
+show the 3D Vismach model. The ModuLathe v2 model is the full ModuLathe assembly (exact solids in
+`models/step/modulathe_v2/`, from the MIT ModuLathe FreeCAD files; see `models/step/SOURCE.md`), with the tool tip at machine zero on the stock's front face.
 
 ![The full ModuLathe v2 assembly in Vismach](docs/images/modulathe_v2_vismach_overview.png)
 
 *The same run with `VISMACH_SIZE=800`: headstock with the Ø125 chuck, carriage and cross slide with the tool block and their stepper motors, tailstock with quill, live centre and handwheel.*
+
+### Geometry: STEP only
+
+Machines, chucks, tools and bars are STEP files (exact surfaces); there are no STL files. A small program,
+`vismach/step_surfaces`, reads them with [solidcore](https://github.com/tangency-labs/solidcore), the kernel of SolidCraft, and
+keeps the exact solids while a scene runs. OpenGL can only draw triangles, so the scene asks the program for them as finely as the
+picture needs: at most a quarter of a pixel off the true surface, with the exact normal at every corner and the edges of the solid as
+lines. A part seen larger is asked for again, finer. Nothing is written to disk.
+
+![The turret drawn from STL and from STEP](docs/images/step-closeup.png)
+
+Build the program once ([Rust](https://rustup.rs), about 15 minutes for the kernel the first time):
+
+```sh
+cd vismach/step_surfaces && cargo build --release
+```
+
+`STEP_SURFACES` names the program when it stands elsewhere. `VISMACH_PART=part.step` shows a finished part in the chuck instead of
+the bar: its axis on Z, its finished front face at z = 0.
 
 ### Intui lathe
 
@@ -59,7 +77,7 @@ disc: the drill is changed by hand, and the program has to stop for it (IntuiCAM
 The GUI inis open the machine in Vismach: 69 parts exported from the lathe's own CAD (`vismach/models/intui_lathe/`, see its
 `SOURCE.md` for how to export it again). Slides, spindle and turret follow LinuxCNC; the disc lifts and turns with the simulated
 turret. The bar is fixed, the tailstock stands where its position input says, and the lid is hidden (`VISMACH_LID=1` shows it). `manifest.json` lists the
-moving groups for other programs, such as IntuiCAM. `machines.json` names the folder under `meshes`. Tried with AXIS; the
+moving groups for other programs, such as IntuiCAM. `machines.json` names the folder under `exported`. Tried with AXIS; the
 QtDragon and Gmoccapy inis load the same model but were not started.
 
 #### Turret

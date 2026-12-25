@@ -15,7 +15,7 @@ classes do not use them. The HAL component is a dict holding the pin values.
 
 Markers: three corners of the axis-aligned box of one part per group (ModuLathe: `Head`,
 `TailstockPlate`, `ShaftKey4x4`, `MiddlePlate`, `Toolpost60`, `TopPlate`), taken from the
-STL file the scene loads, are placed in that group's frame as `Translate([Capture()])`
+STEP file the scene loads, are placed in that group's frame as `Translate([Capture()])`
 nodes. Each pose sets the pins, traverses the scene from an identity model-view matrix and
 writes every marker, and the scene's own `tooltip` capture, in the scene's `work` frame
 (the LinuxCNC machine frame), with Vismach's own `invert` the way its GUI computes the
@@ -38,14 +38,13 @@ import io
 import json
 import os
 import platform
-import struct
 import sys
 import types
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# Scene and models, and per machine (marker group, STL file stem): parts whose box is bounded by plane
-# faces, so the STL box is the exact box.
+# Scene and models, and per machine (marker group, part): parts whose box is bounded by plane
+# faces, so the box of their corners is exact.
 MACHINES = {
     "modulathe-v2": ("modulathe_v2", [
         ("static", "Head"),
@@ -78,19 +77,19 @@ TURRET = [(0.0, 0.0), (45.0, 0.0), (112.5, 2.8), (270.0, 0.0), (315.0, 2.8), (20
 SPINDLE_REVS = [0.0, 0.125, 0.3, 0.5, 1.75, -0.2, 2.6, 0.0625, 3.9, -1.33]
 
 
-def stl_box(path):
-    with open(path, "rb") as f:
-        data = f.read()
-    (count,) = struct.unpack_from("<I", data, 80)
-    lo = [float("inf")] * 3
-    hi = [float("-inf")] * 3
-    for i in range(count):
-        for k in range(3):
-            v = struct.unpack_from("<3f", data, 84 + 50 * i + 12 + 12 * k)
-            for j in range(3):
-                lo[j] = min(lo[j], v[j])
-                hi[j] = max(hi[j], v[j])
-    return lo, hi
+def part_box(machine, group, name):
+    """Box of a part in its group's frame, from its STEP file."""
+    from step_scene import points  # vismach/, on the path since the scene was loaded
+
+    if machine == "intui-lathe":
+        path, rows = os.path.join(ROOT, "vismach", "models", "intui_lathe", group, name + ".step"), None
+    else:
+        parts = sys.modules["modulathe_v2_gui"].load_model()[group]
+        path, rows = next((p, m) for n, p, m in parts if n == name)
+    at = points(path)
+    if rows:
+        at = [[sum(r[k] * q[k] for k in range(3)) + r[3] for r in rows[:3]] for q in at]
+    return [min(q[j] for q in at) for j in range(3)], [max(q[j] for q in at) for j in range(3)]
 
 
 def load_vismach(path):
@@ -131,7 +130,10 @@ def load_scene_module(name):
     path = os.path.join(ROOT, "vismach", name + "_gui.py")
     spec = importlib.util.spec_from_file_location(name + "_gui", path)
     module = importlib.util.module_from_spec(spec)
+    sys.modules[name + "_gui"] = module
     spec.loader.exec_module(module)
+    # only the places are read back: nothing has to be drawn
+    sys.modules["step_scene"].StepPart.draw = lambda self: None
     return module
 
 
@@ -209,13 +211,12 @@ def main():
     from OpenGL.GL import GL_MODELVIEW, GL_RENDERER, GL_VERSION, glGetString, glLoadIdentity, glMatrixMode
 
     name, marker_parts = MACHINES[args.machine]
-    model_dir = os.path.join(ROOT, "vismach", "models", name)
     scene = load_scene_module(name)
 
     markers = []
     nodes = {}
     for group, stem in marker_parts:
-        lo, hi = stl_box(os.path.join(model_dir, group, stem + ".stl"))
+        lo, hi = part_box(args.machine, group, stem)
         for corner in CORNERS:
             point = [lo[j] if corner[j] == "min" else hi[j] for j in range(3)]
             capture = vismach.Capture()
@@ -226,7 +227,7 @@ def main():
                     "group": group,
                     "part": stem,
                     "corner": list(corner),
-                    "stl_point": point,
+                    "point": point,
                     "capture": capture,
                 }
             )
