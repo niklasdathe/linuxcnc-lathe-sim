@@ -1,10 +1,12 @@
 T1  P3 X0 Z0 D0.800000 Q2 ;SDJCR1212F07 all outside turning
+T2  P5 X0 Z0 D0.800000 Q2 ;SDNCN1212F07 profiles, both ways
 T3  P1 X0 Z0 D0.200000 Q2 ;MGEHR1212-2 grooving and parting
 T4  P7 X0 Z0 D0.100000 Q2 ;SER1212F16 outside threads, 16ER AG60
 T5  P4 X0 Z0 D0.000000 Q0 ;Centre drill DIN 333 A3.15 x 8
 T6  P6 X0 Z0 D0.000000 Q0 ;Drill 10.2 mm DIN 1897, ER20 chuck
 T7  P2 X0 Z0 D0.800000 Q3 ;A08H-SCLCR06 boring bar 8 mm
 T8  P8 X0 Z0 D0.100000 Q3 ;MIR 8 L22 A60 inside threads M12 to M16, larger to pitch 2
+T10 P6 X0 Z0 D0.000000 Q0 ;Spotting drill 10 mm 90 deg, ER20 chuck
 T11 P6 X0 Z0 D0.000000 Q0 ;Drill 2.5 mm DIN 1897, ER20 chuck
 T12 P6 X0 Z0 D0.000000 Q0 ;Drill 3.3 mm DIN 1897, ER20 chuck
 T13 P6 X0 Z0 D0.000000 Q0 ;Drill 4.2 mm DIN 1897, ER20 chuck
@@ -15,4 +17,11 @@ T21 P8 X0 Z0 D0.100000 Q3 ;MIR 2 L8 A60 inside threads M3 and M4
 T22 P8 X0 Z0 D0.100000 Q3 ;MIR 4 L15 A60 inside threads M5 and M6
 T23 P8 X0 Z0 D0.100000 Q3 ;MIR 6 L22 A60 inside threads M8 and M10
 T24 P8 X0 Z0 D0.100000 Q3 ;SIR0013M16 inside threads M20 and up, 16IR AG60
+T25 P8 X0 Z0 D0.200000 Q3 ;MGR 8 B1.0 L22 grooves inside a bore
 T31 P7 X0 Z0 D0.100000 Q2 ;SER1212F16 with the insert for M2
+T32 P7 X0 Z0 D0.100000 Q2 ;SER1212F16 with the insert for M2.5
+T41 P6 X0 Z0 D0.000000 Q0 ;Drill 2.0 mm DIN 1897, ER20 chuck
+T42 P6 X0 Z0 D0.000000 Q0 ;Drill 2.3 mm DIN 1897, ER20 chuck
+T43 P6 X0 Z0 D0.000000 Q0 ;Drill 2.6 mm DIN 1897, ER20 chuck
+T44 P6 X0 Z0 D0.000000 Q0 ;Drill 7.5 mm DIN 1897, ER20 chuck
+T45 P6 X0 Z0 D0.000000 Q0 ;Drill 7.8 mm DIN 1897, ER20 chuck
