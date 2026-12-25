@@ -8,8 +8,8 @@ description = "Keeps STEP parts as exact B-reps and hands the Vismach scenes the
 
 # IntuiCAM's STEP reader on solidcore, the kernel of SolidCraft (Apache-2.0). It keeps the solids it read in the user's cache folder
 [dependencies]
-intuicam-io = { git = "https://github.com/niklasdathe/IntuiCAM", rev = "66f79215e38949a0a6f2c5abf1926baa3375a64c" }
-intuicam-geom = { git = "https://github.com/niklasdathe/IntuiCAM", rev = "66f79215e38949a0a6f2c5abf1926baa3375a64c" }
+intuicam-io = { git = "https://github.com/niklasdathe/IntuiCAM", rev = "e51ff2b3a113e8f571bbe6306975984294e7d27e" }
+intuicam-geom = { git = "https://github.com/niklasdathe/IntuiCAM", rev = "e51ff2b3a113e8f571bbe6306975984294e7d27e" }
 
 [profile.release]
 opt-level = 2

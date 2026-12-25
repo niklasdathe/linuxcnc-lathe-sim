@@ -50,6 +50,10 @@ Build the program once ([Rust](https://rustup.rs), about 15 minutes for the kern
 cd vismach/step_surfaces && cargo build --release
 ```
 
+The first start reads the STEP files (the Intui lathe 4 s, the ModuLathe 10 s on four cores). The solids are then kept in solidcore's own
+format in the user's cache folder (`INTUI_CACHE`, by default `~/.cache/intui/breps`), and later starts take under a second. A changed STEP
+file or a newer kernel is read again by itself; the folder can be deleted at any time.
+
 `STEP_SURFACES` names the program when it stands elsewhere. `VISMACH_PART=part.step` shows a finished part in the chuck instead of
 the bar: its axis on Z, its finished front face at z = 0.
 
