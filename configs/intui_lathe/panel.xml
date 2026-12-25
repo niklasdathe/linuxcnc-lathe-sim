@@ -2,6 +2,17 @@
 <!-- AXIS side panel of the Intui lathe (PyVCP). Pins are connected in postgui_panel.hal.
      Original configuration (proprietary, see LICENSE). -->
 <pyvcp>
+  <labelframe text="Lid">
+    <font>("Helvetica",12)</font>
+    <vbox>
+      <relief>FLAT</relief><bd>4</bd>
+      <hbox><label><text>"Shut, latched"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+        <led><halpin>"lid-shut"</halpin><size>20</size><on_color>"green"</on_color><off_color>"grey"</off_color></led></hbox>
+      <hbox><button><halpin>"lid-ask"</halpin><text>"Unlock"</text><font>("Helvetica",12)</font></button>
+        <checkbutton><halpin>"lid-lift"</halpin><text>"Lift lid"</text><font>("Helvetica",12)</font></checkbutton></hbox>
+      <checkbutton><halpin>"stop"</halpin><text>"Stop button in"</text><font>("Helvetica",12)</font></checkbutton>
+    </vbox>
+  </labelframe>
   <labelframe text="Turret">
     <font>("Helvetica",12)</font>
     <vbox>
