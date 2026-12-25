@@ -118,10 +118,12 @@ DISC_FRONT = 8.0
 DISC_BACK = 38.0
 # lugs behind the outside tools, flat towards the spindle axis (IntuiLATHE turret.yaml slot.lug_r, lug_z)
 LUG_REACH = 80.0
+# and hollowed for the quill: 92.5 - 37 / 2 in front of it (slot.quill_at, quill_d)
+LUG_HOLLOW = 74.0
 LUG_BACK = 32.0
 SLIDE_FRONT = 40.0
 SLIDE_BACK = 160.0
-SLIDE_REACH = 124.0
+SLIDE_REACH = 65.0
 
 # How the simulated turret (hal/intui_turret_sim.py) is found at power-up. START_LIFTED = 1 is a power
 # loss during a change; START_DEGREES turns the lifted disc past START_STATION.
