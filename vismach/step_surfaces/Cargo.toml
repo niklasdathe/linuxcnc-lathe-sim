@@ -1,0 +1,19 @@
+[package]
+name = "step-surfaces"
+version = "0.1.0"
+edition = "2021"
+license = "LicenseRef-proprietary"
+publish = false
+description = "Keeps STEP parts as exact B-reps and hands the Vismach scenes their surfaces at the fineness the picture needs"
+
+# IntuiCAM's STEP reader on solidcore, the kernel of SolidCraft (Apache-2.0). It keeps the solids it read in the user's cache folder
+[dependencies]
+intuicam-io = { git = "https://github.com/niklasdathe/IntuiCAM", rev = "e51ff2b3a113e8f571bbe6306975984294e7d27e" }
+intuicam-geom = { git = "https://github.com/niklasdathe/IntuiCAM", rev = "e51ff2b3a113e8f571bbe6306975984294e7d27e" }
+
+[profile.release]
+opt-level = 2
+debug = false
+strip = true
+
+[workspace]

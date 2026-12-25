@@ -2,15 +2,15 @@
 """Vismach 3D model for ModuLathe v2 (manual QCTP lathe with clamped bar stock).
 
 Original Vismach scene (proprietary, see LICENSE). The machine is the full ModuLathe v2
-assembly in `vismach/models/modulathe_v2/<group>/*.stl`, exported by IntuiCAM from
-Maxim Kachurovskiy's MIT-licensed ModuLathe FreeCAD assembly (see SOURCE.md and
-manifest.json there).
+assembly in `models/step/modulathe_v2` (exact solids and a manifest with their places; from
+Maxim Kachurovskiy's MIT-licensed ModuLathe FreeCAD assembly, see SOURCE.md there) with the
+chuck IntuiCAM draws in it (`models/step/modulathe_v2/chuck`).
 
 Frames
 ------
-The STL files use ISO 841 / DIN 66217 lathe axes: +Z along the spindle towards the
-tailstock, +X radial towards the cross slide, -Y up, z = 0 on the chuck jaw face. They
-are exported at pose zero: the tool-tip reference point (20 mm outside the toolpost's
+The manifest uses ISO 841 / DIN 66217 lathe axes: +Z along the spindle towards the
+tailstock, +X radial towards the cross slide, -Y up, z = 0 on the chuck jaw face. The slides
+are moved here from where it has them to pose zero: the tool-tip reference point (20 mm outside the toolpost's
 -X face, in its chuck-side -Z face, where the upstream holds its parting blade; IntuiCAM
 issue #234) is at x = 0, z = 0. Groups: `static`, `spindle` (turns
 about Z), `carriage_z` (moves in Z), `cross_slide_x` (moves in X on the carriage) and
@@ -35,17 +35,15 @@ and the turning tool are simulation choices, not from the ModuLathe drawings
 (unverified).
 """
 
-import glob
+import json
 import os
 import sys
 
 import hal
 from vismach import (
-    Box,
     Capture,
     Collection,
     Color,
-    CylinderZ,
     HalRotate,
     HalTranslate,
     Hud,
@@ -58,9 +56,10 @@ from vismach import (
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from stl_scene import load_stl  # noqa: E402
+from step_scene import StepPart, box, cylinder, finished_part  # noqa: E402
 
-MODEL_DIR = os.path.join(HERE, "models", "modulathe_v2")
+MODEL_DIR = os.path.join(os.path.dirname(HERE), "models", "step", "modulathe_v2")
+LEFT_OUT = ("ToolParting20", "TurningToolSDJCR2020K11")  # on the toolpost; the scene draws its own tool
 
 STOCK_STICKOUT = 40.0  # mm from jaw face to stock front face (machine Z = 0)
 GRIP_LENGTH = 24.0  # mm of stock inside the jaws
@@ -69,15 +68,36 @@ TOOLPOST_FACE_X = 20.0  # Toolpost60's -X face at pose zero
 TOOLPOST_TOP_Y = 20.0  # Toolpost60's top face at pose zero (-Y up)
 
 
-def load_group(group, colors, default, extra=()):
-    """All STL parts of one kinematic group, coloured by part-name prefix, plus `extra`
-    scene nodes that move with the group (marker captures for `runner/vismach_poses.py`)."""
-    parts = list(extra)
-    for path in sorted(glob.glob(os.path.join(MODEL_DIR, group, "*.stl"))):
-        name = os.path.splitext(os.path.basename(path))[0]
+def load_model():
+    """{group: [(name, file, rows of its matrix)]} at pose zero, in the manifest's order, and the chuck."""
+    with open(os.path.join(MODEL_DIR, "manifest.json"), encoding="utf-8") as f:
+        instances = json.load(f)["instances"]
+    post = next(i for i in instances if i["label"] == "Toolpost60")
+    tip = (post["min"][0] - TOOLPOST_FACE_X, post["min"][2])  # where the manifest has the tool tip, x and z
+    moved = {"carriage_z": (0.0, tip[1]), "cross_slide_x": tip}
+    model = {}
+    for i in instances:
+        if i["label"] in LEFT_OUT:
+            continue
+        dx, dz = moved.get(i["group"], (0.0, 0.0))
+        rows = [list(r) for r in i["matrix"]]
+        rows[0][3] -= dx
+        rows[2][3] -= dz
+        path = os.path.join(MODEL_DIR, "parts", i["part"] + ".step")
+        model.setdefault(i["group"], []).append((i["label"], path, rows))
+    for name in ("chuck_body", "chuck_jaw_1", "chuck_jaw_2", "chuck_jaw_3"):
+        model["spindle"].append((name, os.path.join(MODEL_DIR, "chuck", name + ".step"), None))
+    return model
+
+
+def draw_group(parts, colors, default, extra=()):
+    """All parts of one kinematic group, coloured by part-name prefix, plus `extra` scene nodes that move
+    with the group (marker captures for `runner/vismach_poses.py`)."""
+    nodes = list(extra)
+    for name, path, rows in parts:
         color = next((c for prefix, c in colors if name.startswith(prefix)), default)
-        parts.append(Color(color, [load_stl(path)]))
-    return Collection(parts)
+        nodes.append(Color(color, [StepPart(path, rows)]))
+    return Collection(nodes)
 
 
 def hal_component():
@@ -92,7 +112,7 @@ def hal_component():
 
 def build_model(comp=None, markers=None):
     """The scene. `comp` is the HAL component whose pins drive it (made here when None);
-    `markers` maps a group name to extra scene nodes placed in that group's STL frame,
+    `markers` maps a group name to extra scene nodes placed in that group's frame,
     which `runner/vismach_poses.py` uses to read the group transforms back."""
     if comp is None:
         comp = hal_component()
@@ -117,35 +137,38 @@ def build_model(comp=None, markers=None):
         ("Encoder", black_oxide), ("chuck_jaw", jaw_steel), ("Spindle", steel_bright),
         ("chuck_body", steel_bright), ("Toolpost", black_oxide), ("Handwheel", brass),
     ]
-    # --- STL frame (jaw face z = 0, -Y up, pose zero) ---------------------------------
-    stock = Color(stock_steel, [CylinderZ(-GRIP_LENGTH, STOCK_RADIUS, STOCK_STICKOUT, STOCK_RADIUS)])
+    parts = load_model()
+    # --- the manifest's frame (jaw face z = 0, -Y up, pose zero) ---------------------------------
+    part = finished_part()
+    part = Translate([part], 0.0, 0.0, STOCK_STICKOUT) if part else cylinder(-GRIP_LENGTH, STOCK_RADIUS, STOCK_STICKOUT)
+    stock = Color(stock_steel, [part])
     spinning = HalRotate(
-        [load_group("spindle", painted, steel_bright, markers.get("spindle", ())), stock],
+        [draw_group(parts["spindle"], painted, steel_bright, markers.get("spindle", ())), stock],
         comp, "spindle_rev", 360.0, 0.0, 0.0, 1.0,
     )
     headstock_side = Translate(
-        [load_group("static", painted, cast_iron, markers.get("static", ())), load_group("tailstock", painted, cast_iron, markers.get("tailstock", ())), spinning],
+        [draw_group(parts["static"], painted, cast_iron, markers.get("static", ())), draw_group(parts["tailstock"], painted, cast_iron, markers.get("tailstock", ())), spinning],
         0.0, 0.0, -STOCK_STICKOUT,
     )
 
     # Turning tool: holder from the toolpost face to the tip, resting on the toolpost
     # top, insert top at centre height, tooltip captured exactly at the tip (0, 0, 0).
-    holder = Color(black_oxide, [Box(4.0, 2.0, 0.0, TOOLPOST_FACE_X, TOOLPOST_TOP_Y, 12.0)])
-    insert = Color(brass, [Box(0.0, -1.5, 0.0, 4.0, 1.5, 6.0)])
+    holder = Color(black_oxide, [box(4.0, 2.0, 0.0, TOOLPOST_FACE_X, TOOLPOST_TOP_Y, 12.0)])
+    insert = Color(brass, [box(0.0, -1.5, 0.0, 4.0, 1.5, 6.0)])
 
     x_stage = HalTranslate(
-        [load_group("cross_slide_x", painted, slide_grey, markers.get("cross_slide_x", ())), holder, insert, tooltip],
+        [draw_group(parts["cross_slide_x"], painted, slide_grey, markers.get("cross_slide_x", ())), holder, insert, tooltip],
         comp, "x_pos", 1.0, 0.0, 0.0,
     )
     z_stage = HalTranslate(
-        [load_group("carriage_z", painted, cast_iron, markers.get("carriage_z", ())), x_stage],
+        [draw_group(parts["carriage_z"], painted, cast_iron, markers.get("carriage_z", ())), x_stage],
         comp, "z_pos", 0.0, 0.0, 1.0,
     )
 
     # The work frame does not turn with the spindle, so the trace shows the X/Z path.
     machine = Collection([headstock_side, z_stage, work])
 
-    # -Y up in the STL frame -> +Y up on screen (mirror Y only; X and Z keep ISO 841).
+    # -Y up in the manifest's frame -> +Y up on screen (mirror Y only; X and Z keep ISO 841).
     model = Scale([machine], 1.0, -1.0, 1.0)
 
     hud = Hud()

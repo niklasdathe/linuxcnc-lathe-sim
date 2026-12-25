@@ -7,10 +7,10 @@ The material below is not covered by that licence and keeps its own licence and 
 - Kinematic envelope parameters (`AXIS_X`, `AXIS_Z`, travel limits, spindle speed cap)
   for the `modulathe_v2` profile follow the open-hardware ModuLathe v2 specification by
   Maxim Kachurovskiy (MIT License), cleaned and formatted into LinuxCNC INI/HAL configs.
-- The Vismach meshes in `vismach/models/modulathe_v2/` are converted from the ModuLathe
-  FreeCAD assembly (github.com/kachurovskiy/modulathe at 12fb197) by IntuiCAM's exporter.
-  The 125 mm chuck meshes are IntuiCAM's own model. See
-  `vismach/models/modulathe_v2/SOURCE.md`. ModuLathe licence:
+- The solids in `models/step/modulathe_v2/parts/` are converted from the ModuLathe
+  FreeCAD assembly (github.com/kachurovskiy/modulathe at 12fb197).
+  The 125 mm chuck in `models/step/modulathe_v2/chuck/` is IntuiCAM's own model. See
+  `models/step/SOURCE.md`. ModuLathe licence:
 
 ```
 MIT License
@@ -44,3 +44,8 @@ SOFTWARE.
   own local or container LinuxCNC installation.
 - The Vismach scenes import LinuxCNC's `vismach.py` (GPL-2.0) at run time from that
   installation (CI fetches it at a pinned commit); it is never copied into this repository.
+
+## solidcore
+- `vismach/step_surfaces` is built with solidcore (github.com/tangency-labs/solidcore at 41c171a), Apache License 2.0,
+  Copyright (c) 2020-2026 NVIDIA CORPORATION & AFFILIATES. No source of it is in this repository; a built
+  program that is passed on needs solidcore's `LICENSE` and `NOTICE` beside it.
