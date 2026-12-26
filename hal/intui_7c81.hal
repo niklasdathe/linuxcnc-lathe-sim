@@ -9,9 +9,10 @@
 #       1 [000] speed of the spindle, PWM    14 [001] spindle drive on    17 [007] spindle backwards    16 [005] axis drives on
 #       11 12 13 spindle encoder A, B, index    10 [013] probe    free: 8, 9, 15
 #   P2  1 [019] coolant pump    14 [020] coil of the latch    16 [024] return of both contactor coils
-#       11 12 hand wheel A, B    10 [032] 13 [035] switch beside it: X, off, Z    free: 2 to 9, 15, 17
-#   P7  1 [038] latch closed    14 [039] magnet sensor    2 [040] latch and stop button in series    15 [041] both contactors open
-#       3 [042] spindle drive says "stands"    16 [043] no drive has an alarm    free: 4 to 13, 17
+#       11 12 hand wheel A, B    10 [032] 13 [035] switch beside it: X, off, Z
+#       2 [021] latch closed    3 [023] magnet sensor    4 [025] latch and stop button in series    5 [027] both contactors open
+#       6 [028] spindle drive says "stands"    7 [029] no drive has an alarm    free: 8 and 9 (at the plug of the hand wheel), 15, 17
+#   P7  free
 #   RS485 through a USB adapter on the Pi: drives X 1, Z 2, spindle 3, sensor board of the turret 4 (drive_bus.py)
 # A dead LinuxCNC or a cut cable: the board's watchdog opens all outputs and stops the pulses.
 
@@ -127,12 +128,12 @@ net spindle-drive-rpm bus.spindle-rpm => power.spindle-drive-rpm
 net spindle-drive-torque bus.spindle-torque => power.spindle-drive-torque
 
 # ---- inputs, low while they are on
-net raw-latch hm2_7c81.0.gpio.038.in_not => debounce.0.0.in
-net raw-magnet hm2_7c81.0.gpio.039.in_not => debounce.0.1.in
-net raw-after-stop hm2_7c81.0.gpio.040.in_not => debounce.0.2.in
-net raw-contactors-open hm2_7c81.0.gpio.041.in_not => debounce.0.3.in
-net raw-spindle-stands hm2_7c81.0.gpio.042.in_not => debounce.0.4.in
-net raw-no-alarm hm2_7c81.0.gpio.043.in_not => debounce.0.5.in
+net raw-latch hm2_7c81.0.gpio.021.in_not => debounce.0.0.in
+net raw-magnet hm2_7c81.0.gpio.023.in_not => debounce.0.1.in
+net raw-after-stop hm2_7c81.0.gpio.025.in_not => debounce.0.2.in
+net raw-contactors-open hm2_7c81.0.gpio.027.in_not => debounce.0.3.in
+net raw-spindle-stands hm2_7c81.0.gpio.028.in_not => debounce.0.4.in
+net raw-no-alarm hm2_7c81.0.gpio.029.in_not => debounce.0.5.in
 
 # ---- mains of the drives, emergency stop
 net machine-on motion.motion-enabled => power.machine-on lid.on turret.on
