@@ -32,6 +32,8 @@ TEXT = {
              "have it repaired.",
     "channel": "Lid and stop button did not open both contactors by themselves. A contact is stuck or bridged. The lathe stays off: "
                "have it repaired.",
+    "blind": "The contactors are closed, but their own contacts still say open. That wire is broken or bridged, so a welded contactor "
+             "would not be noticed. The lathe stays off: have it repaired.",
     "silent": "The {} drive does not answer. Check its cable and its display, then switch on again.",
     "alarm": "A drive reports an alarm. Read its display. After an encoder alarm the position is lost: see the lathe's manual.",
     "outside": "The {} drive says {:.1f} mm, which is outside the travel. Its zero has to be set again. Homing is locked, jog slowly.",
@@ -181,6 +183,9 @@ class DrivePower:
         c = self.cfg
         if not s.wanted:
             return self._go(now, STOPPING)
+        if s.released:  # the drives answer, so there is power
+            self._say("blind")
+            return self._open(now, FAULT)
         if not s.no_alarm:
             self._say("alarm")
             return self._open(now)
