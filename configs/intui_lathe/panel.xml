@@ -75,7 +75,7 @@
           <relief>FLAT</relief><bd>4</bd>
           <checkbutton><halpin>"wheel-on"</halpin><text>"Manual machining"</text><font>("Helvetica",12)</font><initval>0</initval></checkbutton>
           <checkbutton><halpin>"wheel-safe"</halpin><text>"Safe mode"</text><font>("Helvetica",12)</font><initval>1</initval></checkbutton>
-          <radiobutton><choices>["X","off","Z"]</choices><halpin>"wheel-switch"</halpin><initval>1</initval><orient>HORIZONTAL</orient><font>("Helvetica",12)</font></radiobutton>
+          <radiobutton><choices>["X","off","Z"]</choices><halpin>"wheel-switch"</halpin><initval>1</initval><orient>"HORIZONTAL"</orient><font>("Helvetica",12)</font></radiobutton>
           <jogwheel><halpin>"wheel"</halpin><cpr>100</cpr><size>130</size></jogwheel>
           <hbox><label><text>"Step mm"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
             <spinbox><halpin>"wheel-step"</halpin><min_>0.01</min_><max_>0.1</max_><initval>0.01</initval><resolution>0.01</resolution>

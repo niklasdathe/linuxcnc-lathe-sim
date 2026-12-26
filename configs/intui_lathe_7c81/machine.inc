@@ -147,6 +147,8 @@ CLEAR_Z = 1.0
 CLEAR_X = 0.5
 # circle of the turret's bores (IntuiLATHE turret.yaml, disc.bore_r)
 BORE_R = 58.0
+# mm that a tool's offset may differ from where its shape puts the tip: refuses a tool that nobody measured (chosen)
+OFFSET_NEAR = 5.0
 # live centre in front of the quill (IntuiLATHE tailstock.yaml, centre)
 CENTRE_OUT = 20.0
 CENTRE_D = 18.0
