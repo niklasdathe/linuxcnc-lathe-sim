@@ -290,7 +290,7 @@ def test_live_tool_table_pocket_is_the_station(sim, tmp_path):
 
 @pytest.mark.parametrize("prog, pins, fault, text", [
     ("G0 X30\nT7 M6\nG0 X10\nM2\n", {}, it.X_NOT_SAFE, "turns only from 52 mm"),
-    ("T9 M6\nG0 X10\nM2\n", {}, it.NO_STATION, "pocket 9"),
+    ("T19 M6\nG0 X10\nM2\n", {}, it.NO_STATION, "pocket 9"),
     ("T7 M6\nG0 X10\nM2\n", {"turret-sim.jam": "1"}, it.NOT_LIFTED, "did not lift"),
     ("T7 M6\nG0 X10\nM2\n", {"turret-sim.slip": "2"}, it.WRONG_STATION, "station 4 instead of 2"),
     ("T7 M6\nG0 X10\nM2\n", {"turret-sim.chip": "0.4"}, it.NOT_SEATED, "not seated"),
@@ -299,7 +299,7 @@ def test_live_fault_ends_the_program(sim, prog, pins, fault, text, tmp_path):
     # Reference: LinuxCNC iocontrol: without tool-changed M6 does not finish; abort ends the program.
     tbl = tmp_path / "tool.tbl"  # the lathe's own table and a tool in a station that does not exist
     with open(os.path.join(REPO, MACHINES["intui-lathe"]["tool_table"]), encoding="utf-8") as fh:
-        tbl.write_text(fh.read() + "T9 P9 D0.4 Q2\n", encoding="utf-8")
+        tbl.write_text(fh.read() + "T19 P9 D0.4 Q2\n", encoding="utf-8")
     r = sim("intui-lathe", HEAD + prog, signals=SIGNALS, pins=pins, timeout=20.0, tool_table=str(tbl))
     assert not r["ok"] and len(r["errors"]) == 1 and text in r["errors"][0], r["errors"]
     assert r["series"]["sig"]["turret.fault"][-1] == fault
