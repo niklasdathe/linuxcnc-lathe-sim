@@ -145,8 +145,8 @@ def test_a_click_is_what_the_display_changes_by():
 # ---- crashes: no tool in no place gets nearer than the clearance to anything
 @pytest.mark.parametrize("tool", [1, 2, 3, 4, 7, 8])
 def test_the_chuck_is_never_reached(tool):
-    for diameter in (30.0, 100.0):
-        reach = max(CFG.chuck_d / 2.0, CFG.jaw_reach - (CFG.largest - diameter) / 2.0)
+    # Reference: IntuiLATHE design/spindle.py `jaw` (27.5 over the bar) and turret/reach.py OUTER_JAW_R (62)
+    for diameter, reach in ((30.0, 50.0), (60.0, 57.5), (70.0, 62.0), (100.0, 62.0)):
         lathe = Lathe(tool=tool, diameter=diameter, length=20.0, at=(min(diameter / 2 + 6.0, 64.0), 60.0), offset=(0.0, 0.0))
         lathe.w.limits = ((-35.0, 65.0), (-1000.0, 160.5))  # as if the end of the travel did not help
         seen = lathe.turn(1, -300.0, click=0.1)

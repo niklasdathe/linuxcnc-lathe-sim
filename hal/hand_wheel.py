@@ -85,7 +85,8 @@ class WheelConfig:
     counts_per_click: float
     fast: float  # mm/s in the air
     chuck_d: float
-    jaw_reach: float  # radius that the jaws reach to while they hold the largest bar
+    jaw_step: float  # that the jaws stand out over the surface of the bar
+    jaw_reach: float  # radius that they reach at most
     largest: float  # diameter of that bar
     longest: float  # bar in front of the jaws
     clear_z: float  # in front of the jaws and of the tailstock
@@ -392,7 +393,7 @@ class HandWheel:
         tx, tz = x - s.offset[0], z - s.offset[1]
         (x0, x1), (z0, z1) = self.limits
         limit = min(x - x0, x1 - x, z - z0, z1 - z)
-        jaw = max(c.chuck_d / 2.0, c.jaw_reach - (c.largest / 2.0 - self.bar.r))
+        jaw = max(c.chuck_d / 2.0, min(c.jaw_reach, self.bar.r + c.jaw_step))
         chuck = (-1e3, t.jaw_z, jaw)
         head = s.tail - t.jaw_face + t.jaw_z  # front of the tailstock in machine Z
         nose = head - s.quill
