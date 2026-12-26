@@ -195,6 +195,9 @@ switch on *Manual machining*, enter the bar, press *New bar*. **Every limit is c
 - **In the cut** the slide goes no faster than the feed allows. Way that the wheel is ahead is dropped. Backing out is always free.
 - **Meanwhile** programs, typed moves and keyboard jogs are held; spindle and tool changes work.
 - **After the lid was open** the bar must be entered again, or confirmed with *Same bar*, which keeps its turned shape.
+- **Programs in between**, typed moves and keyboard jogs are followed: what they turned off the bar is known afterwards. If a part was
+  cut off, a standing bar was run into, or a tool of unknown shape came near the bar, the bar must be entered again.
+- **After a restart** of LinuxCNC the turned shape is still there (`hand_wheel_bar.json` beside `sim.var`). *Same bar* takes it back.
 - **Not seen:** a wrong bar or tailstock entry, how firmly the chuck holds, wear, another tool in the station than the table says.
 
 `wheel.state` says what holds the wheel, `wheel.limit` the value to it:

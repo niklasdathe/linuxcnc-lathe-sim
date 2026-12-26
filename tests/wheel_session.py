@@ -205,5 +205,50 @@ def other_commands(d: Hand) -> dict:
     return r
 
 
+def program_between(d: Hand) -> dict:
+    """A program turns the bar thinner between two times at the wheel. The bar's front is at Z -20."""
+    r = {"ready": d.start(30.0, 80.0, at=(20.0, -10.0))}
+    d.set("wheel.on", 0)
+    passes = "".join(f"G0 X{x} Z-18\nG1 Z-40 F0.2\nG0 X20\n" for x in (14, 13, 12, 11, 10))
+    d.program(f"G21 G18 G90 G8 G95 G54\nM3 S1800\n{passes}M5\nG94\nM2\n")
+    d.wait(lambda: d.s.interp_state != d.l.INTERP_IDLE, 2.0)
+    d.wait(lambda: d.s.interp_state == d.l.INTERP_IDLE, 40.0)
+    d.wait(lambda: abs(d.rpm()) < 1.0)
+    d.manual()
+    d.pause(0.5)
+    r["known_after"] = d.pin("wheel.bar-known")
+    d.set("wheel.on", 1)
+    d.turn("z", 100, step=0.1)
+    r["bar_at_rest"] = d.turn("x", -2500)
+    d.pause(0.5)
+    return r
+
+
+def after_the_restart(d: Hand) -> dict:
+    """LinuxCNC is started again with the same bar in the chuck."""
+    r = {"ready": d.ready()}
+    look = lambda: [int(d.pin("wheel.bar-known")), int(d.pin("wheel.bar-lost"))]  # noqa: E731
+    r["asks"] = look()
+    d.mdi("G21 G18 G90 G8 G94 G54")
+    d.pause(0.2)
+    d.mdi("G53 G0 X60")
+    d.wait(lambda: abs(d.at()[0] - 60.0) < 1e-3)
+    d.mdi("T1 M6 G43")
+    d.wait(lambda: d.s.tool_in_spindle == 1 and d.s.interp_state == d.l.INTERP_IDLE, 30.0)
+    for place in ("Z-30", "X20"):
+        d.mdi(f"G53 G0 {place}")
+        d.pause(0.3)
+        d.wait(lambda: d.s.inpos and d.s.interp_state == d.l.INTERP_IDLE)
+    d.manual()
+    d.set("wheel.on", 1)
+    r["before"] = d.turn("x", -100)
+    d.set("wheel.bar-same", 1)
+    d.pause(0.1)
+    d.set("wheel.bar-same", 0)
+    r["same"] = look()
+    r["bar_at_rest"] = d.turn("x", -2500)
+    return r
+
+
 if __name__ == "__main__":
     lid_session.play(globals(), Hand)

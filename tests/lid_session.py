@@ -20,7 +20,7 @@ sys.path[:0] = [HERE, os.path.join(REPO, "runner")]
 
 
 def run(lcnc_dir: str, scenario: str, ini_set: dict | None = None, timeout: float = 60.0,
-        script: str = os.path.abspath(__file__)) -> dict:
+        script: str = os.path.abspath(__file__), keep: str | None = None) -> dict:
     from lcnc_session import _replace_ini  # noqa: PLC0415
     from run_headless import launch_env, lcnc_python, stage_headless_ini  # noqa: PLC0415
 
@@ -30,9 +30,10 @@ def run(lcnc_dir: str, scenario: str, ini_set: dict | None = None, timeout: floa
         display, ini, table = (os.path.join(tmp, n) for n in ("display.sh", "machine.ini", "tool.tbl"))
         with open(os.path.join(cfg, "tool.tbl"), encoding="utf-8") as a, open(table, "w", encoding="utf-8") as b:
             b.write(a.read())
-        open(os.path.join(tmp, "sim.var"), "w").close()
+        param = os.path.join(keep or tmp, "sim.var")  # `keep`: a folder that outlives this run, for the next one
+        open(param, "a").close()
         stage_headless_ini(os.path.join(cfg, "intui_lathe_headless.ini"), ini, display_cmd=display,
-                           param_file=os.path.join(tmp, "sim.var"), tool_table=table, python=python)
+                           param_file=param, tool_table=table, python=python)
         for (sec, key), value in (ini_set or {}).items():
             _replace_ini(ini, sec, key, value)
         with open(display, "w", encoding="utf-8") as fh:
