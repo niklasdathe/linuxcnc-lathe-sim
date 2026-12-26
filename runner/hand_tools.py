@@ -15,6 +15,10 @@ import sys
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hal", "intui_tools.json")
 EPSR = {"DC": 55.0, "CC": 80.0}  # corner angle of an insert by the first letter of its code (ISO 1832), here with the second
 
+# The bar stop (IntuiLATHE #199, a design; sizes as IntuiCAM's `intui_bar_stop`): an M8 screw, head 13 mm, in a 12 x 12 bar. It is not in
+# the tool list. Its tip is the middle of the head, 6.5 mm inside the circle of the outside tools (radius 90; the bores stand on 58).
+STOP = {"name": "Bar stop", "station": 5, "kind": "stop", "d": 13.0, "front": 46.0, "ahead": 46.0, "shank": 12.0, "f": 58.0 - 90.0 + 6.5}
+
 
 def shape(q: dict, hold: dict, stations: list) -> dict:
     """What one row of the list is to the hand wheel. `front` is how far it stands in front of the tool plane (the turret's
@@ -52,7 +56,7 @@ def main() -> int:
 
     with open(sys.argv[1], encoding="utf-8") as fh:
         spec = yaml.safe_load(fh)
-    rows = {q.get("num", q["t"]): shape(q, spec["holding"], spec["stations"]) for q in [*spec["tools"], *spec["swaps"]]}
+    rows = {q.get("num", q["t"]): shape(q, spec["holding"], spec["stations"]) for q in [*spec["tools"], *spec["swaps"]]} | {9: STOP}
     text = ",\n".join(f'  "{n}": {json.dumps(rows[n])}' for n in sorted(rows))
     with open(OUT, "w", encoding="utf-8") as fh:
         fh.write(f'{{"source": "IntuiLATHE mechanics/params/tools.yaml {spec["version"]}, written by runner/hand_tools.py",\n "tools": {{\n{text}\n }}}}\n')

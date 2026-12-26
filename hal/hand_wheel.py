@@ -171,6 +171,9 @@ class Tool:
         elif t.drills:
             t.d, t.depth = q["d"], q["depth"]
             t.pieces = [Piece(a, b, (-r, -r), (r, r), a == 0) for a, b, r in q["body"]]
+        elif t.kind == "stop":  # the bar stop: a pin in a square shank, and no edge at all
+            r, back, front = q["d"] / 2.0, q["front"] + 16.0, q["front"] + 16.0 - q["shank"]
+            t.pieces = [Piece(0.0, front, (-r, -r), (r, r), False), Piece(front, back, (-r, -r), OUT, False)]
         else:
             t.inside = True
             r, f, out, collar = q["d"] / 2.0, q["f"], q["out"], q["collar"]
@@ -212,7 +215,7 @@ def beside(path: str) -> dict[int, list[tuple[float, float, float]]]:
         for a, b, r in q.get("body", ()):
             out.setdefault(q["station"], []).append((a - q["front"], b - q["front"], r))
         if "body" not in q:
-            ahead = q["back"] if q.get("kapr", 90) < 90 else q.get("edge_x", 0.0)
+            ahead = q["ahead"] if "ahead" in q else q["back"] if q.get("kapr", 90) < 90 else q.get("edge_x", 0.0)
             out.setdefault(q["station"], []).append((-ahead, 16.0, SHANK_R))
     return out
 

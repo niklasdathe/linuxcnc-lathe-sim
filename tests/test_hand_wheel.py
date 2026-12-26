@@ -166,6 +166,15 @@ def test_the_turret_keeps_off_the_bar_beside_a_deep_cut():
         assert lathe.x == pytest.approx(35.5 - over, abs=0.01)
 
 
+def test_the_bar_stop_touches_nothing_and_keeps_its_station():
+    # Reference: closed form with the pin of IntuiLATHE #199 (head 13 mm in diameter, 46 mm in front of the tool plane)
+    lathe = Lathe(tool=9, at=(40.0, -40.0))  # bar of 30 mm, front at z -20
+    assert hw.HOLDER in lathe.turn(0, -60.0, 0.1)
+    assert 15.0 + 6.5 <= lathe.x <= 15.0 + 6.5 + CFG.clear_x + 0.2
+    assert lathe.w.place(hw.tools(FILE)[9], 0.0, 0.0) == (TAIL.index_x - 6.5, 46.0)
+    assert (-46.0, 16.0, hw.SHANK_R) in hw.beside(FILE)[5]
+
+
 def test_a_tool_that_nobody_measured_is_refused_on_the_real_lathe():
     # Closed form: T6 stands in a bore 58 mm from the index axis, 32 less than the tip of T1, and 87 - 8 mm in front of the disc
     for offset, ok in (((0.0, 0.0), False), ((-32.0, 79.0), True), ((-30.0, 82.0), True), ((-32.0, 60.0), False)):
