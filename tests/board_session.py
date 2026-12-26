@@ -173,14 +173,17 @@ def thread(d: Bench) -> dict:
 
 
 def wheel(d: Bench) -> dict:
-    """The hand wheel with its switch on X, on Z, off, and with the lid open."""
+    """The hand wheel with its switch on X, on Z, off; first without manual machining, then without its safe mode."""
     r = {"ready": d.ready(), "at": []}
     d.c.mode(d.l.MODE_MANUAL)
     d.c.wait_complete(1.0)
     d.c.teleop_enable(1)
     d.c.wait_complete(1.0)
     clicks = 0
-    for switch, n in (("x", 50), ("z", -30), (None, 40)):
+    d.set("wheel.step", 0.1)
+    d.set("wheel.safe", 0)
+    for on, switch, n in ((0, "x", 20), (1, "x", 50), (1, "z", -30), (1, None, 40)):
+        d.set("wheel.on", on)
         for a in "xz":
             d.set(f"bench.wheel-on-{a}", int(a == switch))
         d.pause(0.1)

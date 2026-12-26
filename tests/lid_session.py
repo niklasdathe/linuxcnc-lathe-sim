@@ -19,7 +19,8 @@ REPO = os.path.dirname(HERE)
 sys.path[:0] = [HERE, os.path.join(REPO, "runner")]
 
 
-def run(lcnc_dir: str, scenario: str, ini_set: dict | None = None, timeout: float = 60.0) -> dict:
+def run(lcnc_dir: str, scenario: str, ini_set: dict | None = None, timeout: float = 60.0,
+        script: str = os.path.abspath(__file__)) -> dict:
     from lcnc_session import _replace_ini  # noqa: PLC0415
     from run_headless import launch_env, lcnc_python, stage_headless_ini  # noqa: PLC0415
 
@@ -35,7 +36,7 @@ def run(lcnc_dir: str, scenario: str, ini_set: dict | None = None, timeout: floa
         for (sec, key), value in (ini_set or {}).items():
             _replace_ini(ini, sec, key, value)
         with open(display, "w", encoding="utf-8") as fh:
-            fh.write(f"#!/bin/sh\nexec {python} {os.path.abspath(__file__)} {scenario} {out}\n")
+            fh.write(f"#!/bin/sh\nexec {python} {script} {scenario} {out}\n")
         os.chmod(display, 0o755)
         env = os.path.join(lcnc_dir, "scripts", "rip-environment")
         p = subprocess.run(["bash", "-c", f'source "{env}" && exec "{lcnc_dir}/scripts/linuxcnc" -r "{ini}"'],
@@ -298,12 +299,12 @@ def dead_encoder(d: Desk) -> dict:
     return r
 
 
-if __name__ == "__main__":
+def play(scenarios: dict, desk_of=Desk) -> None:
+    """The display program: runs the scenario named on the command line and writes down what it gave."""
     name, out = sys.argv[1:]
-    result = {}
     try:
-        desk = Desk()
-        result = globals()[name](desk)
+        desk = desk_of()
+        result = scenarios[name](desk)
         desk.look()
         result.update(messages=desk.log, series=desk.series)
         desk.c.state(desk.l.STATE_ESTOP)
@@ -313,3 +314,7 @@ if __name__ == "__main__":
         result = {"crash": traceback.format_exc()}
     with open(out, "w", encoding="utf-8") as fh:
         json.dump(result, fh)
+
+
+if __name__ == "__main__":
+    play(globals())

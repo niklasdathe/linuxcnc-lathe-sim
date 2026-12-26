@@ -19,6 +19,7 @@ HALFILE = ../../hal/intui_turret.hal
 HALFILE = ../../hal/spindle_load.hal
 HALFILE = ../../hal/tailstock.hal
 HALFILE = ../../hal/lid_lock.hal
+HALFILE = ../../hal/hand_wheel.hal
 HALFILE = ../../hal/probe_sim.hal
 
 [TRAJ]
@@ -125,6 +126,47 @@ LUG_BACK = 32.0
 SLIDE_FRONT = 40.0
 SLIDE_BACK = 160.0
 SLIDE_REACH = 65.0
+
+# Manual machining with the hand wheel (hal/hand_wheel.py). Every value is chosen or, where it says so, assumed; none was tried on metal.
+[WHEEL]
+# 100 clicks per turn; the simulated wheel counts clicks
+COUNTS_PER_CLICK = 1
+# mm/s in the air
+FAST = 40.0
+# chuck Paulimot 4031; its jaws reach to 62 while they hold D100 from outside (assumed in IntuiLATHE turret/reach.py) and less by as much
+# as a bar is thinner
+CHUCK_D = 100.0
+JAW_REACH = 62.0
+LARGEST = 100.0
+LONGEST = 200.0
+CLEAR_Z = 1.0
+CLEAR_X = 0.5
+# circle of the turret's bores (IntuiLATHE turret.yaml, disc.bore_r)
+BORE_R = 58.0
+# live centre in front of the quill (IntuiLATHE tailstock.yaml, centre)
+CENTRE_OUT = 20.0
+CENTRE_D = 18.0
+CENTRE_TIP = 4.0
+# depth of a cut, mm: with the usual direction, away from the chuck, inside a bore
+DEPTH = 1.0
+DEPTH_BACK = 0.3
+DEPTH_BORE = 0.4
+# feed, mm per turn: turning, parting, drills per mm of their diameter; below the least a chip only rubs
+FEED = 0.15
+FEED_PART = 0.05
+FEED_DRILL = 0.012
+FEED_LEAST = 0.01
+# what the spindle motor holds for ever, as in [SPINDLE_LOAD] of the simulator, and the share a cut by hand may take
+RATED_NM = 6.13
+BASE_RPM = 2000
+TORQUE_SHARE = 0.7
+# the bar: share of its yield strength, bend in mm, length over diameter without a centre (8: IntuiCAM, slender.rs)
+STRESS_SHARE = 0.5
+BEND = 0.1
+SLENDER = 8.0
+# measured load in percent that ends the cut after this long
+LOAD_LIMIT = 110.0
+LOAD_S = 0.2
 
 # Lid with its latch and two sensors (hal/lid_lock.py), IntuiLATHE mechanics/docs/safety.md. All values chosen; the coil of
 # the latch bears current for less than 5 s (maker).

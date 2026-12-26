@@ -315,9 +315,9 @@ def test_lost_steps_dead_drive_and_empty_battery(lcnc):
 
 
 def test_hand_wheel(lcnc):
-    # Reference: motion(9), axis.L.jog-counts and jog-scale: way = clicks x scale; the switch picks the axis
+    # Reference: motion(9), axis.L.wheel jogging; way = clicks x step (X: of the diameter); the switch picks the axis
     r = run(lcnc, "wheel")
-    step = 4 * num("WHEEL", "COUNT")  # four edges per click of a two channel wheel
-    x, z = 31.0 + 50 * step, 84.5 - 30 * step
-    for got, want in zip(r["at"], ([31.0, 84.5], [x, 84.5], [x, z], [x, z])):
+    x, z = 31.0 + 50 * 0.1 / 2.0, 84.5 - 30 * 0.1
+    assert num("WHEEL", "COUNTS_PER_CLICK") == 4  # edges per click of a two channel wheel
+    for got, want in zip(r["at"], ([31.0, 84.5], [31.0, 84.5], [x, 84.5], [x, z], [x, z])):
         assert got == pytest.approx(want, abs=1e-3)
