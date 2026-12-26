@@ -6,6 +6,7 @@ T5  P4 X0 Z0 D0.000000 Q0 ;Centre drill DIN 333 A3.15 x 8
 T6  P6 X0 Z0 D0.000000 Q0 ;Drill 10.2 mm DIN 1897, ER20 chuck
 T7  P2 X0 Z0 D0.800000 Q3 ;A08H-SCLCR06 boring bar 8 mm
 T8  P8 X0 Z0 D0.100000 Q3 ;MIR 8 L22 A60 inside threads M12 to M16, larger to pitch 2
+T9  P5 X0 Z0 D0.000000 Q0 ;Bar stop
 T10 P6 X0 Z0 D0.000000 Q0 ;Spotting drill 10 mm 90 deg, ER20 chuck
 T11 P6 X0 Z0 D0.000000 Q0 ;Drill 2.5 mm DIN 1897, ER20 chuck
 T12 P6 X0 Z0 D0.000000 Q0 ;Drill 3.3 mm DIN 1897, ER20 chuck

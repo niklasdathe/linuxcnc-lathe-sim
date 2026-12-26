@@ -1,0 +1,28 @@
+;Bar stop of the Intui lathe (T9, station 5), as IntuiCAM posts it: bar D20, 49 mm out of the jaws, which stand at Z-100
+;X is a diameter (G7). At the second M0 unlock and open the lid, pull the bar out to the stop, clamp it, shut the lid
+G7 G18 G21 G40 G80 G90 G95 G54
+(STATION 5 MUST HOLD T9 Bar stop)
+(THE BAR MUST NOT STAND FARTHER OUT OF THE JAWS THAN 44 MM)
+(CHECK, THEN CYCLE START)
+M00
+G00 G53 X120.
+M05
+T9 M06 G43
+G00 Z-46.
+X0.
+Z-51.
+(PULL THE BAR OUT UNTIL IT JUST TOUCHES THE STOP, THEN CLAMP THE CHUCK)
+(TAKE THE CHUCK KEY OUT, SHUT THE LID, THEN CYCLE START)
+M00
+Z-46.
+G00 G53 X120.
+T1 M06 G43
+G96 D3500 S180 M03
+G00 Z-49.
+X24.
+Z-52.
+G01 X-1. F0.15
+G00 Z-49.
+G00 G53 X120.
+M05
+M02
