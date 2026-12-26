@@ -3,7 +3,7 @@
 
 Checks:
 1. Syntax compilation (`py_compile`) on all Python files in `vismach/`, `runner/` and `hal/`.
-2. `#INCLUDE` expansion + LinuxCNC `inivar` key verification across all 20 `.ini` configs.
+2. `#INCLUDE` expansion + LinuxCNC `inivar` key verification across all 23 `.ini` configs.
 3. Standalone `rs274` interpreter check on all sample `.ngc` files.
 4. End-to-end live LinuxCNC `uspace` execution of every sample `.ngc` on all five
    headless inis listed in `machines.json`.
@@ -43,7 +43,7 @@ def check_inis_with_inivar(lcnc_dir: str) -> None:
     inivar = os.path.join(lcnc_dir, "bin", "inivar")
     rip_env = os.path.join(lcnc_dir, "scripts", "rip-environment")
     inis = sorted(glob.glob(os.path.join(REPO_ROOT, "configs", "*", "*.ini")))
-    assert len(inis) == 20, f"Expected 20 .ini configs, found {len(inis)}: {inis}"
+    assert len(inis) == 23, f"Expected 23 .ini configs, found {len(inis)}: {inis}"
 
     with tempfile.TemporaryDirectory(prefix="lcnc_inivar_") as tmp:
         for ini in inis:
@@ -175,7 +175,7 @@ def main() -> int:
         return 0
 
     lcnc_dir = os.path.abspath(args.linuxcnc_dir)
-    print("2/4 Validating all 20 .ini configs via inivar...", flush=True)
+    print("2/4 Validating all 23 .ini configs via inivar...", flush=True)
     check_inis_with_inivar(lcnc_dir)
 
     print("3/4 Checking sample .ngc programs via rs274...", flush=True)

@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!-- Side panel of the real Intui lathe in AXIS: lid, drives, hand wheel. Original code (proprietary, see LICENSE). -->
+<pyvcp>
+  <labelframe text="Lid"><font>("Helvetica",11)</font>
+    <vbox>
+      <button><halpin>"lid-ask"</halpin><text>"Unlock"</text><font>("Helvetica",12)</font></button>
+      <hbox><led><halpin>"lid-shut"</halpin><size>16</size><on_color>"green"</on_color><off_color>"red"</off_color></led>
+        <label><text>" shut"</text></label></hbox>
+    </vbox>
+  </labelframe>
+  <labelframe text="Drives"><font>("Helvetica",11)</font>
+    <vbox>
+      <hbox><led><halpin>"drives-ok"</halpin><size>16</size><on_color>"green"</on_color><off_color>"red"</off_color></led>
+        <label><text>" have power"</text></label></hbox>
+      <hbox><led><halpin>"position-ok"</halpin><size>16</size><on_color>"green"</on_color><off_color>"red"</off_color></led>
+        <label><text>" position known"</text></label></hbox>
+      <hbox><label><text>"X encoder "</text></label><number><halpin>"x-drive"</halpin><format>"8.3f"</format></number></hbox>
+      <hbox><label><text>"Z encoder "</text></label><number><halpin>"z-drive"</halpin><format>"8.3f"</format></number></hbox>
+    </vbox>
+  </labelframe>
+  <labelframe text="Hand wheel moves"><font>("Helvetica",11)</font>
+    <hbox>
+      <label><text>" X "</text></label><led><halpin>"wheel-x"</halpin><size>16</size><on_color>"green"</on_color><off_color>"gray"</off_color></led>
+      <label><text>" Z "</text></label><led><halpin>"wheel-z"</halpin><size>16</size><on_color>"green"</on_color><off_color>"gray"</off_color></led>
+    </hbox>
+  </labelframe>
+  <labelframe text="Spindle motor"><font>("Helvetica",11)</font>
+    <bar><halpin>"load"</halpin><min_>0</min_><max_>300</max_><fillcolor>"green"</fillcolor></bar>
+  </labelframe>
+</pyvcp>
