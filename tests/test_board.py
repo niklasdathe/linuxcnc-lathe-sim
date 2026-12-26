@@ -77,7 +77,8 @@ def test_bus_reads_what_the_drives_manual_lists():
 def test_pins_are_wired_as_the_manual_numbers_them():
     # Reference: manual of the 7C81, tables of P1, P2 and P7: DB25 pin and I/O number, read 2026-12-26
     for name, io in {"P1-1": 0, "P1-14": 1, "P1-2": 2, "P1-16": 5, "P1-17": 7, "P1-9": 12, "P1-13": 16, "P2-1": 19, "P2-14": 20, "P2-16": 24, "P2-10": 32,
-                     "P2-13": 35, "P7-1": 38, "P7-14": 39, "P7-15": 41, "P7-16": 43, "P7-13": 54}.items():
+                     "P2-13": 35, "P2-2": 21, "P2-3": 23, "P2-4": 25, "P2-5": 27, "P2-6": 28, "P2-7": 29,
+                     "P7-1": 38, "P7-14": 39, "P7-15": 41, "P7-16": 43, "P7-13": 54}.items():
         assert mesa.gpio(name) == io, name
     with open(os.path.join(REPO, "hal", "intui_7c81.hal"), encoding="utf-8") as fh:
         text = fh.read()
