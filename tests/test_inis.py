@@ -61,8 +61,8 @@ def test_machines_json_is_complete():
         assert os.path.exists(os.path.join(d, "machine.inc"))
 
 
-def test_twenty_inis_and_includes_resolve():
-    assert len(ALL_INIS) == 20
+def test_all_inis_and_includes_resolve():
+    assert len(ALL_INIS) == 23  # four each of five machines, and three of the real Intui lathe
     for ini in ALL_INIS:
         text = open(ini, encoding="utf-8").read()
         for m in re.finditer(r"^#INCLUDE\s+(\S+)", text, re.M):

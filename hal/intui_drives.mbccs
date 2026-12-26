@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  RS485 bus of the Intui lathe on the Mesa 7I96S, for LinuxCNC's hm2_modbus (mesambccc(1), hm2_modbus(9)).
+  Original configuration (proprietary, see LICENSE).
+
+  Stations 1 to 3: StepperOnline A6-RS drives, factory setting 115200 baud, no parity, 1 stop bit, low word first
+  (C0A.01 = 7, C0A.02 = 0, C0A.06 = 0). Set only C0A.00, the station. Addresses are group and offset: U40.18 is 0x4018.
+  Station 4: sensor board of the turret. Its registers are our own proposal, the board is not designed yet.
+
+  Commands 0 and 1 belong to the drives behind the contactors: hal/intui_7i96s.hal starts them only while these have power.
+-->
+<mesamodbus baudrate="115200" parity="N" stopbits="1" interval="0" timeout="20000">
+  <devices>
+    <device address="1" name="x" />
+    <device address="2" name="z" />
+    <device address="3" name="s" />
+    <device address="4" name="turret" />
+  </devices>
+  <commands>
+    <command device="x" function="R_REGISTERS" address="0x4018" modbustype="S_CDAB" haltype="HAL_SINT" disabled="true">
+      <pin name="counts" />
+    </command>
+    <command device="z" function="R_REGISTERS" address="0x4018" modbustype="S_CDAB" haltype="HAL_SINT" disabled="true">
+      <pin name="counts" />
+    </command>
+    <command device="turret" function="R_REGISTERS" address="0x0000" modbustype="S_AB" haltype="HAL_SINT">
+      <pin name="station" />
+      <pin name="state" haltype="HAL_UINT" modbustype="U_AB" />
+    </command>
+    <command device="s" function="R_REGISTERS" address="0x4001" modbustype="S_AB" haltype="HAL_SINT">
+      <pin name="rpm" />
+      <pin skip="1" />
+      <pin name="torque" />
+    </command>
+  </commands>
+</mesamodbus>

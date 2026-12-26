@@ -7,3 +7,4 @@ position.txt
 linuxcnc.report
 *_cmds.hal
 .pytest_cache/
+*.mbccb
