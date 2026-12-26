@@ -39,7 +39,7 @@ def run(lcnc_dir: str, scenario: str, ini_set: dict | None = None, timeout: floa
         os.chmod(display, 0o755)
         env = os.path.join(lcnc_dir, "scripts", "rip-environment")
         p = subprocess.run(["bash", "-c", f'source "{env}" && exec "{lcnc_dir}/scripts/linuxcnc" -r "{ini}"'],
-                           env=launch_env(), capture_output=True, text=True, timeout=timeout, check=False)
+                           env=launch_env(ini), capture_output=True, text=True, timeout=timeout, check=False)
         assert os.path.exists(out), p.stderr[-2000:] + p.stdout[-2000:]
         with open(out, encoding="utf-8") as fh:
             result = json.load(fh)

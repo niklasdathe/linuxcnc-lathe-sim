@@ -1,0 +1,12 @@
+# Stand-in for the 7C81 and everything on its headers (mesa_7c81_sim.py), loaded before intui_7c81.hal.
+# Original configuration (proprietary, see LICENSE).
+loadusr -Wn bench [PYTHON_HAL]PYTHON [PYTHON_HAL](DIR)/mesa_7c81_sim.py
+loadusr -Wn lid-sim [PYTHON_HAL]PYTHON [PYTHON_HAL](DIR)/lid_sim.py
+loadusr -Wn turret-sim [PYTHON_HAL]PYTHON [PYTHON_HAL](DIR)/intui_turret_sim.py
+net bench-latch lid-sim.latch => bench.latch
+net bench-magnet lid-sim.magnet => bench.magnet
+net bench-coil bench.coil => lid-sim.coil
+net bench-rpm bench.rpm => lid-sim.rpm
+net bench-turret-motor bench.turret-motor => turret-sim.motor-pos
+net bench-station turret-sim.station => bench.station
+net bench-seated turret-sim.seated => bench.seated

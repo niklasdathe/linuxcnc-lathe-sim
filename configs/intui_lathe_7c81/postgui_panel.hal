@@ -1,0 +1,11 @@
+# AXIS side panel of the real Intui lathe (panel.xml), loaded once the panel's pins exist.
+# Original configuration (proprietary, see LICENSE).
+net lid-ask      pyvcp.lid-ask        => lid.ask
+net lid-shut                          => pyvcp.lid-shut
+net power-ok                          => pyvcp.drives-ok
+net position-ok  power.valid          => pyvcp.position-ok
+net x-drive      power.x-drive        => pyvcp.x-drive
+net z-drive      power.z-drive        => pyvcp.z-drive
+net wheel-on-x                        => pyvcp.wheel-x
+net wheel-on-z                        => pyvcp.wheel-z
+net load-percent spindle-load.percent => pyvcp.load
