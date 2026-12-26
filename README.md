@@ -123,6 +123,12 @@ Each machine provides 4 composable `.ini` targets built with LinuxCNC `#INCLUDE`
 - `*_gmoccapy.ini` - Gmoccapy lathe touchscreen UI
 - `*_headless.ini` - X11/OpenGL-free CI profile (`DISPLAY = dummy`)
 
+#### Bar stop
+
+`T9` in station 5 is a stop to pull the bar out against (IntuiLATHE #199, a design). `nc_files/intui_lathe/bar_stop_demo.ngc` brings it
+to the bar's front and waits at an `M0`: unlock and open the lid, pull the bar, shut the lid, cycle start. The slides stay where
+they are, because the simulated slide cannot be pushed. The real one can, by a hard pull: its motor has no brake.
+
 #### Spindle load
 
 `hal/spindle_load.py` keeps a turned profile of the bar in the chuck, takes away what the tool passes over and works out the

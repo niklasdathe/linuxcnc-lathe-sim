@@ -83,7 +83,8 @@ class Desk:
         except self.l.error:
             return
         self.series.append([time.monotonic() - self.t0, self.pin("spindle_ramp.out"), self.pin("lid-sim.angle"),
-                            self.pin("lid.shut"), self.pin("lid.state"), self.s.actual_position[0]])
+                            self.pin("lid.shut"), self.pin("lid.state"), self.s.actual_position[0],
+                            self.s.actual_position[2]])
         while (m := self.e.poll()) is not None:
             self.log.append(m[1].strip())
 
@@ -206,6 +207,37 @@ def stop_at_m0(d: Desk) -> dict:
     r["went_on"] = d.wait(lambda: d.rpm() > 890)
     d.wait(lambda: d.s.interp_state == d.l.INTERP_IDLE)
     r["x"] = d.s.actual_position[0]
+    return r
+
+
+def bar_stop(d: Desk) -> dict:
+    """The bar is pulled out against the stop in the turret while the lid is open (`bar_stop_demo.ngc`)."""
+    r = {"ready": d.ready()}
+    with open(os.path.join(REPO, "nc_files", "intui_lathe", "bar_stop_demo.ngc"), encoding="utf-8") as fh:
+        d.program(fh.read())
+    d.wait(lambda: d.s.paused)
+    r["tool_at_the_check"] = d.s.tool_in_spindle
+    d.c.auto(d.l.AUTO_RESUME)
+    d.wait(lambda: d.s.tool_in_spindle == 9 and d.s.paused, 20.0)
+    d.pause(0.3)
+    r["stands"] = list(d.s.actual_position[:3:2])
+    r["rpm"] = d.rpm()
+    d.ask()
+    d.set("lid-sim.open", 1)
+    r["opened"] = d.wait(lambda: d.pin("lid-sim.angle") > 70.0)
+    d.pause(1.0)
+    r["stands_open"] = list(d.s.actual_position[:3:2])
+    r["paused_open"], r["on_open"] = bool(d.s.paused), bool(d.s.enabled)
+    d.set("lid-sim.open", 0)
+    d.wait(lambda: not d.pin("lid.hold"))
+    d.pause(0.3)
+    r["stands_shut"] = list(d.s.actual_position[:3:2])
+    d.c.auto(d.l.AUTO_RESUME)
+    d.wait(lambda: d.s.actual_position[2] > -50.0)
+    r["x_backing_off"] = d.s.actual_position[0]  # along Z first, the bar still in front of the stop
+    r["faced"] = d.wait(lambda: d.s.tool_in_spindle == 1 and d.rpm() > 100, 25.0)
+    r["ended"] = d.wait(lambda: d.s.interp_state == d.l.INTERP_IDLE, 15.0)
+    r["messages"], r["series"] = d.log, d.series
     return r
 
 
