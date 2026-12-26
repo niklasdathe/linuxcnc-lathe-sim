@@ -159,7 +159,7 @@ def test_the_turret_keeps_off_the_bar_beside_a_deep_cut():
     # at the blade's station there are none, and the disc (d 146) passes 17 mm above it. The lugs start 8 mm behind the tip.
     for tool, over in ((1, 10.0), (3, 17.0)):
         lathe = Lathe(tool=tool, diameter=60.0, length=60.0, at=(33.0, -80.0), rpm=0.0)
-        lathe.w.bar.outer[:250] = [2.0] * 250  # turned thin by the jaws, where the tool stands
+        lathe.w.bar.outer[:380] = [2.0] * 380  # turned thin by the jaws, where the tool stands
         seen = lathe.turn(0, -30.0, click=0.1)
         assert hw.HOLDER in seen and lathe.x == pytest.approx(30.0 + CFG.clear_x - over, abs=0.01)
         lathe.turn(0, 5.0, click=0.1)
