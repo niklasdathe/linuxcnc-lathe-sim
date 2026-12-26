@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""LinuxCNC sessions of the real Intui lathe's configuration against the stand-in for its Mesa 7I96S, for test_board.py.
+"""LinuxCNC sessions of the real Intui lathe's configuration against the stand-in for its Mesa 7C81, for test_board.py.
 
-Original test tooling (proprietary, see LICENSE). `run(lcnc, "name")` starts `intui_lathe_7i96s_bench.ini` with the function
+Original test tooling (proprietary, see LICENSE). `run(lcnc, "name")` starts `intui_lathe_7c81_bench.ini` with the function
 `name` below as its display program and returns what it wrote down. Expected values are in the tests.
 """
 
@@ -20,7 +20,7 @@ sys.path[:0] = [HERE, os.path.join(REPO, "runner"), os.path.join(REPO, "hal")]
 
 from lid_session import Desk  # noqa: E402
 
-FOLDER = os.path.join(REPO, "configs", "intui_lathe_7i96s")
+FOLDER = os.path.join(REPO, "configs", "intui_lathe_7c81")
 
 
 def run(lcnc_dir: str, scenario: str, ini_set: dict | None = None, timeout: float = 120.0) -> dict:
@@ -34,7 +34,7 @@ def run(lcnc_dir: str, scenario: str, ini_set: dict | None = None, timeout: floa
         with open(os.path.join(FOLDER, "tool.tbl"), encoding="utf-8") as a, open(table, "w", encoding="utf-8") as b:
             b.write(a.read())
         open(os.path.join(tmp, "sim.var"), "w").close()
-        stage_headless_ini(os.path.join(FOLDER, "intui_lathe_7i96s_bench.ini"), ini, display_cmd=display,
+        stage_headless_ini(os.path.join(FOLDER, "intui_lathe_7c81_bench.ini"), ini, display_cmd=display,
                            param_file=os.path.join(tmp, "sim.var"), tool_table=table, python=python)
         for (sec, key), value in (ini_set or {}).items():
             _replace_ini(ini, sec, key, value)
@@ -43,7 +43,7 @@ def run(lcnc_dir: str, scenario: str, ini_set: dict | None = None, timeout: floa
         os.chmod(display, 0o755)
         env = os.path.join(lcnc_dir, "scripts", "rip-environment")
         p = subprocess.run(["bash", "-c", f'source "{env}" && exec "{lcnc_dir}/scripts/linuxcnc" -r "{ini}"'],
-                           env=launch_env(), capture_output=True, text=True, timeout=timeout, check=False)
+                           env=launch_env(ini), capture_output=True, text=True, timeout=timeout, check=False)
         text = p.stderr[-6000:] + p.stdout[-6000:]
         assert os.path.exists(out), text
         with open(out, encoding="utf-8") as fh:
@@ -126,7 +126,7 @@ def day(d: Bench) -> dict:
         d.pause(0.2)
         d.wait(lambda: d.pin("spindle.0.at-speed"))
         d.pause(1.0)
-        r["rpm"][f"{word} S{rpm}"] = [d.rpm(), d.pin("bench.volts"), d.pin("hm2_7i96s.0.encoder.00.velocity-rpm")]
+        r["rpm"][f"{word} S{rpm}"] = [d.rpm(), d.pin("bench.volts"), d.pin("hm2_7c81.0.encoder.00.velocity-rpm")]
     # the lid
     d.mdi("M5")
     d.ask()
@@ -145,7 +145,7 @@ def day(d: Bench) -> dict:
     d.pause(0.3)
     d.mdi("G53 G0 X40 Z90")
     r["arrived_again"], r["at_last"] = d.there(40, 90), d.at()
-    r["frames"], r["lost_packets"] = d.pin("bench.frames"), d.pin("hm2_7i96s.0.packet-error-total")
+    r["frames"], r["io_error"] = d.pin("bench.frames"), d.pin("hm2_7c81.0.io_error")
     return r
 
 

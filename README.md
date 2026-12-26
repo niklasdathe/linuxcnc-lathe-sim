@@ -175,26 +175,29 @@ the control's side, `hal/lid_sim.py` plays latch, sensors and hinge. In AXIS: `U
 
 ![Asked at 3500 rpm, it opens once the chuck stands](docs/images/issues/lid/lid-opens-when-the-chuck-stands.png)
 
-## The real lathe: Mesa 7I96S (`configs/intui_lathe_7i96s/`)
+## The real lathe: Mesa 7C81 on a Raspberry Pi 5 (`configs/intui_lathe_7c81/`)
 
-The control board of the real Intui lathe is a Mesa 7I96S on the Raspberry Pi's network port (choice, wiring list and cost: IntuiLATHE
-`mechanics/docs/control-board.md`). **Nothing is built yet.** Every value is read in a manual, calculated or chosen.
+The real Intui lathe is controlled by a Raspberry Pi 5 with a Mesa 7C81 on its pin header (choice, wiring list and cost: IntuiLATHE
+`mechanics/docs/control-board.md`). An interface board between them and the lathe is not designed yet. **Nothing is built yet.** Every
+value is read in a manual, calculated or chosen.
 
 | ini | What it runs |
 | --- | --- |
-| `intui_lathe_7i96s_axis.ini` | the real lathe with LinuxCNC AXIS: needs the board at 10.10.10.10 |
-| `intui_lathe_7i96s_bench_axis.ini` | the same HAL file against a stand-in for the board: try it without hardware |
-| `intui_lathe_7i96s_bench.ini` | the stand-in without a window, for tests |
+| `intui_lathe_7c81_axis.ini` | the real lathe with LinuxCNC AXIS: needs the Pi with its board |
+| `intui_lathe_7c81_bench_axis.ini` | the same HAL file against a stand-in for the board: `python3 runner/bench.py` |
+| `intui_lathe_7c81_bench.ini` | the stand-in without a window, for tests |
 
-- **LinuxCNC's own drivers** `hm2_eth` and `hm2_modbus` run unchanged. On the bench they talk to `hal/mesa_7i96s_sim.py`, which answers
-  like the board over the network, with servo drives, contactors, lid and turret behind its terminals (`hal/a6_drive_sim.py`).
+- **LinuxCNC's own driver** `hm2_spix` runs unchanged. On the bench its SPI port (`hal/spidev_bench.c`) leads to `hal/mesa_7c81_sim.py`,
+  which answers like the board, with servo drives, contactors, lid and turret behind it (`hal/a6_drive_sim.py`).
+- **The board** needs Mesa's configuration 5ABOBX3. On the Pi 5 the kernel's own SPI driver must be off: hm2_spix(9), notes.
+- **RS485** goes through a USB adapter (`[BUS] PORT`), read by `hal/drive_bus.py`. Mesa's supplied configurations have no plain serial port.
 - **No homing switches.** The drives keep their position with a battery. After switching on and after every opening of the lid,
   `hal/drive_power.py` closes the contactors, waits until the drives answer (about 6 s), reads both positions over RS485 and hands them
   to LinuxCNC. *Home All* then moves nothing.
 - **Lost steps** at standstill, a silent drive, a dead spindle encoder, a welded contactor or a stuck stop contact switch the lathe off
   with a message.
 - **Hand wheel:** a switch beside it picks X, off or Z.
-- **What the bench cannot show:** timing on a real network, noise, and whether the real drives do what their manual says.
+- **What the bench cannot show:** timing on a real Raspberry Pi, noise, and whether the real drives do what their manual says.
 
 Putting the lathe into service: set the station number of each drive (`C0A.00`: X 1, Z 2, spindle 3), absolute mode (`C00.07`
 = 1) and the values named in `machine.inc`. Then bring each slide to a known place, read `X encoder` and `Z encoder` in the side
@@ -213,8 +216,8 @@ outside the travel.
 | `intui_turret.hal` | Intui lathe's turret: sequence (`intui_turret.py`), motor (`simple_tp`) and simulated mechanism (`intui_turret_sim.py`) |
 | `tailstock.hal` | Intui lathe's tailstock (`tailstock.py`): its position as an input, off when the turret meets it |
 | `lid_lock.hal` | Intui lathe's lid: latch, sensors and stop button (`lid_lock.py`), simulated latch and hinge (`lid_sim.py`), inhibits and emergency stop |
-| `intui_7i96s.hal` | The real Intui lathe on its Mesa 7I96S: axes, spindle, turret, lid, RS485 (`intui_drives.mbccs`), mains of the drives (`drive_power.py`) |
-| `bench_7i96s.hal` | Stand-in for that board and what is wired to it (`mesa_7i96s_sim.py`, `a6_drive_sim.py`) |
+| `intui_7c81.hal` | The real Intui lathe on its Mesa 7C81: axes, spindle, turret, lid, RS485 (`drive_bus.py`), mains of the drives (`drive_power.py`) |
+| `bench_7c81.hal` | Stand-in for that board and what is wired to it (`mesa_7c81_sim.py`, `a6_drive_sim.py`) |
 | `spindle_load.hal` | Intui lathe's motor load from the cut (`spindle_load.py`), drop of speed and drive fault |
 | `turret_6station.hal` | 6-station turret handshake & `conv_sint_real` station float |
 | `probe_sim.hal` | `motion.probe-input` signal hook for `G38.2` datum probing |
@@ -325,7 +328,7 @@ standard, a closed form, the LinuxCNC documentation, or a known implementation).
 | `test_intui_turret.py` | Intui turret: change times for 1 to 7 stations, order of the phases, one direction of turning, homing after power loss, every fault, pocket = station; the logic without LinuxCNC and the same live | IntuiLATHE `turret/calc.py` closed form and README; LinuxCNC iocontrol, motion and tool table docs; behaviour after a fault: regression only |
 | `test_tailstock.py` | Tailstock: sizes, room to turret and slide, orders at the stops; live: off when the turret meets it, the stops move it | the lathe's solids (`vismach/models/intui_lathe`), closed form, LinuxCNC motion docs |
 | `test_lid.py` | Lid: locked until encoder and drive say the chuck stands, nothing starts while it is open or by shutting it, taped magnet, bridged wires, try after switching on, torn open, stop button; the logic alone and live | ISO 14119, ISO 12100 (clauses unverified), IntuiLATHE `docs/safety.md`, LinuxCNC motion and iocontrol docs; times: regression only |
-| `test_board.py` | The real lathe's configuration with LinuxCNC's board and Modbus drivers on the bench: positions read back after switching on and after the lid was open, speeds, G33 pitch and start, tool change, stop button, welded contactor, lost steps, hand wheel; the stand-in and the logic alone | hostmot2, hm2_eth and hm2_modbus man pages, Mesa's register map, A6-RS manual, Modbus V1.02, ISO 13849-1 and IEC 60204-1 (from memory, unverified); waiting times: regression only |
+| `test_board.py` | The real lathe's configuration with LinuxCNC's board driver on the bench: positions read back after switching on and after the lid was open, speeds, G33 pitch and start, tool change, stop button, welded contactor, lost steps, hand wheel; the stand-in and the logic alone | hostmot2, hm2_eth and hm2_modbus man pages, Mesa's register map, A6-RS manual, Modbus V1.02, ISO 13849-1 and IEC 60204-1 (from memory, unverified); waiting times: regression only |
 | `test_spindle_load.py` | Torque of turning, facing, boring and parting; energy of a pass; depths the motor holds; rated curve; live: steady pass, trip, drop of speed, no load for threads or without stock, `run_sim.py` key and its options for bar and blades | Kienzle's law, Sandvik power formula, Pappus, IntuiLATHE `design/README.md`, IntuiCAM profile; trip time: regression only |
 | `test_threading.py` | G33: dZ/drev = pitch within 1 % and total revs = travel/pitch; G76: pass count from the documented depth law `J*n^(1/R)` (+H spring passes), pitch within 2 % | LinuxCNC G33/G76 docs, ISO 68-1/261 |
 | `test_touch_cup.py` | The simulated cup closes where flat tools of known shape touch it (closed form), and `G38.2` stops there in LinuxCNC | plane geometry; LinuxCNC G38.x docs |

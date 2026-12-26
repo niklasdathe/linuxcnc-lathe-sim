@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Simulated wiring behind the terminals of the Mesa 7I96S on the Intui lathe: servo drives, contactors, spindle.
+"""Simulated wiring behind the interface board on the Intui lathe: servo drives, contactors, spindle.
 
 Original code (proprietary, see LICENSE). Behaviour from StepperOnline's A6-RS manual (V1.x, files.omc-stepperonline.com):
 Modbus registers (chapter 9: address = group << 8 | offset, low word first with C0A.06 = 0), signals of chapter 3, and the
 position U40.18 of the 17 bit encoder, which a battery keeps through a loss of power. Circuit: IntuiLATHE
-`mechanics/docs/safety.md`. `mesa_7i96s_sim.py` is the board in front of it.
+`mechanics/docs/safety.md`. `mesa_7c81_sim.py` is the board in front of it.
 """
 
 from __future__ import annotations

@@ -1,17 +1,17 @@
-"""The real Intui lathe's configuration (configs/intui_lathe_7i96s): LinuxCNC's own drivers for the Mesa 7I96S and its Modbus
-port run against a stand-in for the board and the drives (`hal/mesa_7i96s_sim.py`, `hal/a6_drive_sim.py`).
+"""The real Intui lathe's configuration (configs/intui_lathe_7c81): LinuxCNC's own SPI driver for the Mesa 7C81 runs against a
+stand-in for the board, its interface board and the drives (`hal/spidev_bench.c`, `hal/mesa_7c81_sim.py`, `hal/a6_drive_sim.py`).
 
-References: LinuxCNC's man pages hm2_eth(9), hostmot2(9), hm2_modbus(9); Mesa's register map of HostMot2 and manual of the
-7I96S; StepperOnline A6-RS manual; Modbus over serial line V1.02; IntuiLATHE `mechanics/docs/safety.md`. Waiting times in
-[DRIVES] are our own choice: regression only. None of this shows how the real board and drives behave.
+References: LinuxCNC's man pages hm2_spix(9) and hostmot2(9); Mesa's register map of HostMot2 and manual of the 7C81;
+StepperOnline A6-RS manual; Modbus over serial line V1.02; IntuiLATHE `mechanics/docs/safety.md`. Waiting times in [DRIVES] are
+our own choice: regression only. None of this shows how the real board and drives behave.
 """
 
 from __future__ import annotations
 
 import os
+import re
 import struct
 import sys
-import xml.etree.ElementTree as ET
 from types import SimpleNamespace
 
 import pytest
@@ -22,8 +22,9 @@ from helpers import read_inc_values
 
 sys.path.insert(0, os.path.join(REPO, "hal"))
 import a6_drive_sim as a6  # noqa: E402
+import drive_bus  # noqa: E402
 import drive_power as dp  # noqa: E402
-import mesa_7i96s_sim as mesa  # noqa: E402
+import mesa_7c81_sim as mesa  # noqa: E402
 
 REAL = read_inc_values(os.path.join(FOLDER, "machine.inc"))
 SIM = read_inc_values(os.path.join(REPO, "configs", "intui_lathe", "machine.inc"))
@@ -61,15 +62,31 @@ def test_scales():
     assert turns < num("TURRET", "STEPGEN_MAXVEL") and turns * num("TURRET", "MOTOR_STEPS") < 1e9 / (2 * num("TURRET", "PULSE_NS"))
 
 
-def test_modbus_file_reads_what_the_drives_manual_lists():
+def test_bus_reads_what_the_drives_manual_lists():
     # Reference: A6-RS manual, chapter 9: address = group << 8 | offset; U40.18 absolute position in encoder units, I32, low word
-    # first with C0A.06 = 0; U40.01 speed, U40.03 torque, both I16; 115200 baud 8N1 as delivered
-    root = ET.parse(os.path.join(REPO, "hal", "intui_drives.mbccs")).getroot()
-    assert (root.get("baudrate"), root.get("parity"), root.get("stopbits")) == ("115200", "N", "1")
-    cmd = {c.get("device"): c for c in root.find("commands")}
-    for a in "xz":
-        assert int(cmd[a].get("address"), 16) == 0x40 << 8 | 0x18 and cmd[a].get("modbustype") == "S_CDAB"
-    assert int(cmd["s"].get("address"), 16) == 0x4001 and [p.get("name") for p in cmd["s"].findall("pin")] == ["rpm", None, "torque"]
+    # first with C0A.06 = 0; U40.01 speed, U40.03 torque, both I16; 115200 baud as delivered
+    assert [drive_bus.DEVICES[a][1:] for a in "xz"] == [(0x40 << 8 | 0x18, "<i")] * 2 and drive_bus.DEVICES["spindle"][1:] == (0x4001, "<hhh")
+    # Reference: Modbus application protocol V1.1b3, 6.3: 03, byte count, high byte first; appendix B of the serial line guide for the CRC
+    body = b"\x01\x03\x04" + struct.pack(">HH", -2 & 0xFFFF, 0xFFFF)
+    good = body + a6.crc16(body)
+    assert drive_bus.values(good, 1, "<i") == (-2,)
+    assert drive_bus.values(good, 2, "<i") is None and drive_bus.values(good[:-1] + b"\0", 1, "<i") is None
+    assert drive_bus.request(1, 0x4018, 2)[:6] == bytes.fromhex("010340180002")
+
+
+def test_pins_are_wired_as_the_manual_numbers_them():
+    # Reference: manual of the 7C81, tables of P1, P2 and P7: DB25 pin and I/O number, read 2026-12-26
+    for name, io in {"P1-1": 0, "P1-14": 1, "P1-2": 2, "P1-16": 5, "P1-17": 7, "P1-9": 12, "P1-13": 16, "P2-1": 19, "P2-14": 20, "P2-16": 24, "P2-10": 32,
+                     "P2-13": 35, "P7-1": 38, "P7-14": 39, "P7-15": 41, "P7-16": 43, "P7-13": 54}.items():
+        assert mesa.gpio(name) == io, name
+    with open(os.path.join(REPO, "hal", "intui_7c81.hal"), encoding="utf-8") as fh:
+        text = fh.read()
+    # Reference: none, bookkeeping: every input of the stand-in is read inverted, every output is inverted, and no pin is used twice
+    read = [int(n) for n in re.findall(r"gpio\.(\d+)\.in_not", text)]
+    assert sorted(read) == sorted(mesa.INPUTS.values())
+    out = {int(n) for n in re.findall(r"gpio\.(\d+)\.is_output true", text)}
+    assert out == {mesa.SPINDLE_ON, mesa.AXES_ON, mesa.BACKWARDS, mesa.COOLANT, mesa.LATCH, mesa.CONTACTORS} and not out & set(read)
+    assert {int(n) for n in re.findall(r"gpio\.(\d+)\.invert_output true", text)} == out | {mesa.PWM}
 
 
 # ---- the stand-in itself
@@ -88,33 +105,35 @@ def test_crc_and_answers():
     assert d.answer(ask + a6.crc16(ask)) is None  # no power
 
 
-def test_lbp16_and_pulses():
+def test_spi_frames_and_pulses():
     b = mesa.Board()
     b.run(1.0, 0, 0)
-    # Reference: hm2_eth(9), BUGS: "elbpcom 01D914000000" gives the LEDs to HostMot2: write one 16 bit word at 0x14 of space 6
-    b.space[6][0x14:0x16] = b"\xff\xff"
-    assert b.packet(bytes.fromhex("01D914000000")) == b"" and b.space[6][0x14:0x16] == b"\0\0"
+    # Reference: manual of the 7C81, SPI: bits 31 to 16 address, 15 to 12 command (A read, B write), 11 step to the next register,
+    # 10 to 4 number of words; the answer comes one word after the header. Register map: 0x100 holds 55AACAFE and "HOSTMOT2"
+    got = b.message(struct.pack(">IIII", 0x0100A830, 0, 0, 0))
+    assert struct.unpack(">4I", got)[1] == 0x55AACAFE and struct.pack("<2I", *struct.unpack(">4I", got)[2:]) == b"HOSTMOT2"
     # Reference: register map: pulses per second = rate / 2^32 x 100 MHz; 85899 is 2000 Hz; the counter has 16 bits of fraction
-    b.write(0x2004, 85899)
-    b.write(0x2000, 0x100000000 - 85899)
+    b.message(struct.pack(">III", 0x2000B820, 0x100000000 - 85899, 85899))
     b.run(1.5, 0, 0)
     assert b.steps[1] == pytest.approx(1000, rel=1e-4) and b.steps[0] == pytest.approx(-1000, rel=1e-4)
-    assert b.read(0x2104) >> 16 == 999 or b.read(0x2104) >> 16 == 1000
+    assert b.read(0x2104) >> 16 in (999, 1000)
 
 
-def test_watchdog_opens_all_outputs():
-    # Reference: register map, watchdog: bites after (timer + 1) / 100 MHz without 5A in the top byte of 0E00
+def test_everything_is_off_without_linuxcnc():
+    # Reference: manual of the 7C81: the pins are pulled up until the board is configured. Register map: 0x1100 makes a pin an output,
+    # 0x1000 is its level; the watchdog bites after (timer + 1) / 100 MHz without 5A in the top byte of 0E00
     b = mesa.Board()
     b.run(1.0, 0, 0)
+    assert not b.low(mesa.CONTACTORS) and b.analog == 0.0 and b.read(0x1004) == 2**19 - 1
     b.write(0x0C00, 499_999)  # 5 ms
-    b.write(0x7D00, 0b0100), b.write(0xB000, 0x10), b.write(0x2000, 85899)
+    b.write(0x1104, 1 << 5), b.write(0x1004, 0), b.write(0x2000, 85899)  # P2-16 is the sixth pin of the second port
     b.write(0x0E00, 0x5A000000)
     b.run(1.004, 0, 0)
-    assert b.outputs == 0b010100 and not b.bitten
+    assert b.low(mesa.CONTACTORS) and not b.bitten
     b.run(1.0051, 0, 0)
     pulses = b.steps[0]
     b.run(2.0, 0, 0)
-    assert b.bitten and b.outputs == 0 and b.steps[0] == pulses
+    assert b.bitten and not b.low(mesa.CONTACTORS) and b.steps[0] == pulses
 
 
 # ---- mains of the drives, logic alone
@@ -205,7 +224,7 @@ def test_dead_encoder_stops_the_lathe():
     assert not m.p.ok and "encoder" in m.said[-1]
 
 
-# ---- live, LinuxCNC with its own board and Modbus drivers
+# ---- live, LinuxCNC with its own board driver
 @pytest.fixture(scope="module")
 def day(lcnc):
     return run(lcnc, "day")
@@ -239,8 +258,8 @@ def test_position_after_the_lid_was_open(day):
     assert not day["on_with_lid_open"] and day["mains_after_shutting"] == 0
     assert day["on_again"] and day["still_homed"] and day["at_again"] == pytest.approx([58.2, 98.5] * 2, abs=2e-3)
     assert day["arrived_again"] and day["at_last"] == pytest.approx([40, 90] * 2, abs=2e-3)
-    # Reference: hm2_eth(9), packet-error-total
-    assert day["lost_packets"] == 0
+    # Reference: hostmot2(9), io_error
+    assert day["io_error"] == 0
 
 
 def test_threads_keep_their_pitch_and_start(lcnc):
@@ -292,7 +311,7 @@ def test_lost_steps_dead_drive_and_empty_battery(lcnc):
 def test_hand_wheel(lcnc):
     # Reference: motion(9), axis.L.jog-counts and jog-scale: way = clicks x scale; the switch picks the axis
     r = run(lcnc, "wheel")
-    step = num("WHEEL", "STEP")
+    step = 4 * num("WHEEL", "COUNT")  # four edges per click of a two channel wheel
     x, z = 31.0 + 50 * step, 84.5 - 30 * step
     for got, want in zip(r["at"], ([31.0, 84.5], [x, 84.5], [x, z], [x, z])):
         assert got == pytest.approx(want, abs=1e-3)
