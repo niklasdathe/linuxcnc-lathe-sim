@@ -175,6 +175,34 @@ the control's side, `hal/lid_sim.py` plays latch, sensors and hinge. In AXIS: `U
 
 ![Asked at 3500 rpm, it opens once the chuck stands](docs/images/issues/lid/lid-opens-when-the-chuck-stands.png)
 
+### Manual machining with the hand wheel of the Intui lathe
+
+A switch beside the wheel picks X, off or Z. `hal/hand_wheel.py` stands between the wheel and LinuxCNC's wheel jogging and hands on only
+way that is safe, so nothing has to be stopped in time; if it dies, nothing moves. In AXIS it is the page *Hand wheel* beside the picture:
+switch on *Manual machining*, enter the bar, press *New bar*. **Every limit is chosen, none was tried on metal.**
+
+- **Known to the safe mode:** ends of the travel, chuck with jaws, tailstock with quill and centre, turret disc and slide, the shape of
+  each tool (`hal/intui_tools.json`, written from IntuiLATHE's list by `runner/hand_tools.py`) and of all that can stand beside it, the
+  bar as the wheel has turned it, and the spindle motor.
+- **It refuses** to touch the bar with the spindle stopped or backwards, with the holder, or with a tool or direction that cannot cut; a
+  cut deeper than `[WHEEL] DEPTH`; a spindle too fast for the tool; a cut that needs more torque than the motor holds or bends the bar.
+- **In the cut** the slide goes no faster than the feed allows. Way that the wheel is ahead is dropped. Backing out is always free.
+- **Meanwhile** programs, typed moves and keyboard jogs are held; spindle and tool changes work.
+- **After the lid was open** the bar must be entered again, or confirmed with *Same bar*, which keeps its turned shape.
+- **Not seen:** a wrong bar or tailstock entry, how firmly the chuck holds, wear, another tool in the station than the table says.
+
+`wheel.state` says what holds the wheel, `wheel.limit` the value to it:
+
+| | | | |
+| --- | --- | --- | --- |
+| 0 free | 5 end of travel | 10 too deep (mm) | 15 measured load too high (%) |
+| 1 manual machining off | 6 chuck | 11 spindle too fast (rpm) | 16 feed kept down (mm per turn) |
+| 2 not ready: machine off, not homed, lid open, program | 7 tailstock | 12 holder or turret at the bar | 17 at the centre |
+| 3 no bar entered | 8 a tool beside this one | 13 this tool cannot cut so | 18 cut too heavy |
+| 4 tool unknown or not measured | 9 spindle stopped or backwards | 14 bar too long for its diameter (mm) | |
+
+![Stops before bar, jaws and tailstock; load of a cut](docs/images/issues/hand-wheel/stops.png)
+
 ## The real lathe: Mesa 7C81 on a Raspberry Pi 5 (`configs/intui_lathe_7c81/`)
 
 The real Intui lathe is controlled by a Raspberry Pi 5 with a Mesa 7C81 on its pin header (choice, wiring list and cost: IntuiLATHE
@@ -196,7 +224,7 @@ value is read in a manual, calculated or chosen.
   to LinuxCNC. *Home All* then moves nothing.
 - **Lost steps** at standstill, a silent drive, a dead spindle encoder, a welded contactor or a stuck stop contact switch the lathe off
   with a message.
-- **Hand wheel:** a switch beside it picks X, off or Z.
+- **Hand wheel:** as in the simulator, with four counts per click. A tool whose offset does not fit its shape is refused.
 - **What the bench cannot show:** timing on a real Raspberry Pi, noise, and whether the real drives do what their manual says.
 
 Putting the lathe into service: set the station number of each drive (`C0A.00`: X 1, Z 2, spindle 3), absolute mode (`C00.07`
@@ -328,6 +356,7 @@ standard, a closed form, the LinuxCNC documentation, or a known implementation).
 | `test_intui_turret.py` | Intui turret: change times for 1 to 7 stations, order of the phases, one direction of turning, homing after power loss, every fault, pocket = station; the logic without LinuxCNC and the same live | IntuiLATHE `turret/calc.py` closed form and README; LinuxCNC iocontrol, motion and tool table docs; behaviour after a fault: regression only |
 | `test_tailstock.py` | Tailstock: sizes, room to turret and slide, orders at the stops; live: off when the turret meets it, the stops move it | the lathe's solids (`vismach/models/intui_lathe`), closed form, LinuxCNC motion docs |
 | `test_lid.py` | Lid: locked until encoder and drive say the chuck stands, nothing starts while it is open or by shutting it, taped magnet, bridged wires, try after switching on, torn open, stop button; the logic alone and live | ISO 14119, ISO 12100 (clauses unverified), IntuiLATHE `docs/safety.md`, LinuxCNC motion and iocontrol docs; times: regression only |
+| `test_hand_wheel.py` | Hand wheel and its safe mode: no tool in no place reaches chuck, tailstock, turret or bar, cuts within depth, feed, torque and bend, nothing else moves meanwhile; the logic alone and live | IntuiLATHE's sizes and closed form, Kienzle, beam formulas, LinuxCNC motion(9); the limits: regression only |
 | `test_board.py` | The real lathe's configuration with LinuxCNC's board driver on the bench: positions read back after switching on and after the lid was open, speeds, G33 pitch and start, tool change, stop button, welded contactor, lost steps, hand wheel; the stand-in and the logic alone | hostmot2, hm2_eth and hm2_modbus man pages, Mesa's register map, A6-RS manual, Modbus V1.02, ISO 13849-1 and IEC 60204-1 (from memory, unverified); waiting times: regression only |
 | `test_spindle_load.py` | Torque of turning, facing, boring and parting; energy of a pass; depths the motor holds; rated curve; live: steady pass, trip, drop of speed, no load for threads or without stock, `run_sim.py` key and its options for bar and blades | Kienzle's law, Sandvik power formula, Pappus, IntuiLATHE `design/README.md`, IntuiCAM profile; trip time: regression only |
 | `test_threading.py` | G33: dZ/drev = pitch within 1 % and total revs = travel/pitch; G76: pass count from the documented depth law `J*n^(1/R)` (+H spring passes), pitch within 2 % | LinuxCNC G33/G76 docs, ISO 68-1/261 |
