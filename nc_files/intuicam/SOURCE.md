@@ -5,7 +5,7 @@ table IntuiCAM wrote for the tools the program calls) beside each. They are used
 `tests/test_intuicam_programs.py`.
 
 - **Generator:** IntuiCAM (https://github.com/niklasdathe/IntuiCAM) at commit
-  `37b558309801907057f1f32d062e9d6be06870e3`, built with
+  `bb18d427a7be7a3990311b49622ab07b5df17057`, built with
   `cargo build -p intuicam-cli --release`.
 - **Parts:** `assets/models/collar_shaft.step` (Ø30 x 60 mm, Ø20 shaft, groove, Ø12 bore) and
   `assets/models/threaded_sleeve.step` (Ø36 x 30 mm sleeve, Ø22.376 bore for M24x1.5,
