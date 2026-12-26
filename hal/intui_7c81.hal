@@ -223,11 +223,7 @@ net coolant-mist iocontrol.0.coolant-mist => coolant_any.in1
 net coolant-pump coolant_any.out => hm2_7c81.0.gpio.019.out
 net probe-in hm2_7c81.0.gpio.013.in_not => motion.probe-input
 
-# ---- hand wheel: one click is four counts and moves the axis that its switch picks by 4 x [WHEEL]COUNT; the lid's hold also stops it
-setp axis.x.jog-scale [WHEEL]COUNT
-setp axis.z.jog-scale [WHEEL]COUNT
-setp axis.x.jog-vel-mode true
-setp axis.z.jog-vel-mode true
-net wheel-counts hm2_7c81.0.encoder.01.count => axis.x.jog-counts axis.z.jog-counts
-net wheel-on-x hm2_7c81.0.gpio.032.in_not => axis.x.jog-enable
-net wheel-on-z hm2_7c81.0.gpio.035.in_not => axis.z.jog-enable
+# ---- hand wheel and the switch beside it; what they may move is decided in hand_wheel.hal, loaded after this file
+net wheel-counts hm2_7c81.0.encoder.01.count
+net wheel-on-x hm2_7c81.0.gpio.032.in_not
+net wheel-on-z hm2_7c81.0.gpio.035.in_not

@@ -1,0 +1,37 @@
+# Hand wheel with its axis switch and the safe mode of manual machining (hand_wheel.py): last of the Intui lathe's files, for the
+# simulator and for the real lathe alike.
+# Original configuration (proprietary, see LICENSE).
+#
+# Set by the screen or a panel: wheel.on, .safe, .step, .bar-diameter, .bar-length, .bar-material, .bar-new, .bar-same, .tail, .quill,
+# .centred. In the simulator also the wheel itself: wheel.counts (clicks), wheel.on-x, wheel.on-z;
+# on the real lathe [HAL]HALCMD in machine.inc links these to the board.
+
+loadusr -Wn wheel [PYTHON_HAL]PYTHON [PYTHON_HAL](DIR)/hand_wheel.py
+
+net wheel-x-cmd joint.0.pos-cmd => wheel.x
+net wheel-z-cmd joint.1.pos-cmd => wheel.z
+net spindle-fb-rps => wheel.rps
+net load-percent spindle-load.percent => wheel.load
+net wheel-key-x axis.x.kb-jog-active => wheel.key-x
+net wheel-key-z axis.z.kb-jog-active => wheel.key-z
+net lid-shut lid.shut => wheel.lid-shut
+
+# the way that is allowed, in counts of 0.1 um
+net wheel-scale    wheel.x-scale  => axis.x.jog-scale axis.z.jog-scale
+net wheel-x-counts wheel.x-counts => axis.x.jog-counts
+net wheel-z-counts wheel.z-counts => axis.z.jog-counts
+net wheel-x-enable wheel.x-enable => axis.x.jog-enable
+net wheel-z-enable wheel.z-enable => axis.z.jog-enable
+# softer than a rapid, so that the slide does not jerk from one count to the next and load the cut
+setp axis.x.jog-accel-fraction 0.25
+setp axis.z.jog-accel-fraction 0.25
+net wheel-stop-keys wheel.stop-keys => motion.jog-stop-immediate
+
+# manual machining is on: programs and typed moves stand
+# (or2 is loaded already, and a component loads once; 0x202 is an OR of two)
+loadrt logic names=wheel_hold personality=0x202
+addf wheel_hold servo-thread
+unlinkp motion.feed-inhibit
+net hold-motion                => wheel_hold.in-00
+net wheel-hold wheel.hold      => wheel_hold.in-01
+net feed-hold wheel_hold.or    => motion.feed-inhibit
