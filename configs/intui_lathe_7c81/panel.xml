@@ -1,30 +1,65 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <!-- Side panel of the real Intui lathe in AXIS: lid, drives, hand wheel. Original code (proprietary, see LICENSE). -->
 <pyvcp>
-  <labelframe text="Lid"><font>("Helvetica",11)</font>
+  <tabs>
+    <names>["Lathe","Hand wheel"]</names>
     <vbox>
-      <button><halpin>"lid-ask"</halpin><text>"Unlock"</text><font>("Helvetica",12)</font></button>
-      <hbox><led><halpin>"lid-shut"</halpin><size>16</size><on_color>"green"</on_color><off_color>"red"</off_color></led>
-        <label><text>" shut"</text></label></hbox>
+      <labelframe text="Lid"><font>("Helvetica",11)</font>
+        <vbox>
+          <button><halpin>"lid-ask"</halpin><text>"Unlock"</text><font>("Helvetica",12)</font></button>
+          <hbox><led><halpin>"lid-shut"</halpin><size>16</size><on_color>"green"</on_color><off_color>"red"</off_color></led>
+            <label><text>" shut"</text></label></hbox>
+        </vbox>
+      </labelframe>
+      <labelframe text="Drives"><font>("Helvetica",11)</font>
+        <vbox>
+          <hbox><led><halpin>"drives-ok"</halpin><size>16</size><on_color>"green"</on_color><off_color>"red"</off_color></led>
+            <label><text>" have power"</text></label></hbox>
+          <hbox><led><halpin>"position-ok"</halpin><size>16</size><on_color>"green"</on_color><off_color>"red"</off_color></led>
+            <label><text>" position known"</text></label></hbox>
+          <hbox><label><text>"X encoder "</text></label><number><halpin>"x-drive"</halpin><format>"8.3f"</format></number></hbox>
+          <hbox><label><text>"Z encoder "</text></label><number><halpin>"z-drive"</halpin><format>"8.3f"</format></number></hbox>
+        </vbox>
+      </labelframe>
+      <labelframe text="Spindle motor"><font>("Helvetica",11)</font>
+        <bar><halpin>"load"</halpin><min_>0</min_><max_>300</max_><fillcolor>"green"</fillcolor></bar>
+      </labelframe>
     </vbox>
-  </labelframe>
-  <labelframe text="Drives"><font>("Helvetica",11)</font>
     <vbox>
-      <hbox><led><halpin>"drives-ok"</halpin><size>16</size><on_color>"green"</on_color><off_color>"red"</off_color></led>
-        <label><text>" have power"</text></label></hbox>
-      <hbox><led><halpin>"position-ok"</halpin><size>16</size><on_color>"green"</on_color><off_color>"red"</off_color></led>
-        <label><text>" position known"</text></label></hbox>
-      <hbox><label><text>"X encoder "</text></label><number><halpin>"x-drive"</halpin><format>"8.3f"</format></number></hbox>
-      <hbox><label><text>"Z encoder "</text></label><number><halpin>"z-drive"</halpin><format>"8.3f"</format></number></hbox>
+      <labelframe text="Hand wheel">
+        <font>("Helvetica",12)</font>
+        <vbox>
+          <relief>FLAT</relief><bd>4</bd>
+          <checkbutton><halpin>"wheel-on"</halpin><text>"Manual machining"</text><font>("Helvetica",12)</font><initval>0</initval></checkbutton>
+          <checkbutton><halpin>"wheel-safe"</halpin><text>"Safe mode"</text><font>("Helvetica",12)</font><initval>1</initval></checkbutton>
+          <hbox><label><text>"Switch on X"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <led><halpin>"wheel-x"</halpin><size>20</size><on_color>"green"</on_color><off_color>"grey"</off_color></led></hbox>
+          <hbox><label><text>"Switch on Z"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <led><halpin>"wheel-z"</halpin><size>20</size><on_color>"green"</on_color><off_color>"grey"</off_color></led></hbox>
+          <hbox><label><text>"Step mm"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <spinbox><halpin>"wheel-step"</halpin><min_>0.01</min_><max_>0.1</max_><initval>0.01</initval><resolution>0.01</resolution>
+              <format>"4.2f"</format><font>("Helvetica",12)</font><width>5</width></spinbox></hbox>
+          <hbox><label><text>"Bar dia."</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <spinbox><halpin>"wheel-bar-diameter"</halpin><min_>1</min_><max_>100</max_><initval>30</initval><resolution>1</resolution>
+              <format>"3.0f"</format><font>("Helvetica",12)</font><width>5</width></spinbox></hbox>
+          <hbox><label><text>"Bar length"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <spinbox><halpin>"wheel-bar-length"</halpin><min_>1</min_><max_>200</max_><initval>50</initval><resolution>1</resolution>
+              <format>"3.0f"</format><font>("Helvetica",12)</font><width>5</width></spinbox></hbox>
+          <hbox><button><halpin>"wheel-bar-new"</halpin><text>"New bar"</text><font>("Helvetica",12)</font></button>
+            <button><halpin>"wheel-bar-same"</halpin><text>"Same bar"</text><font>("Helvetica",12)</font></button></hbox>
+          <hbox><label><text>"Tailstock at"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <spinbox><halpin>"wheel-tail"</halpin><min_>190</min_><max_>440</max_><initval>440</initval><resolution>1</resolution>
+              <format>"3.0f"</format><font>("Helvetica",12)</font><width>5</width></spinbox></hbox>
+          <hbox><label><text>"Quill out"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <spinbox><halpin>"wheel-quill"</halpin><min_>4</min_><max_>32</max_><initval>4</initval><resolution>1</resolution>
+              <format>"3.0f"</format><font>("Helvetica",12)</font><width>5</width></spinbox></hbox>
+          <hbox><label><text>"Bar known"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <led><halpin>"wheel-bar-known"</halpin><size>20</size><on_color>"green"</on_color><off_color>"grey"</off_color></led></hbox>
+          <hbox><label><text>"Held by no."</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <s32><halpin>"wheel-state"</halpin><format>"d"</format><font>("Helvetica",20)</font><width>3</width></s32></hbox>
+          <label><text>"0 free, the rest: README"</text><font>("Helvetica",10)</font></label>
+        </vbox>
+      </labelframe>
     </vbox>
-  </labelframe>
-  <labelframe text="Hand wheel moves"><font>("Helvetica",11)</font>
-    <hbox>
-      <label><text>" X "</text></label><led><halpin>"wheel-x"</halpin><size>16</size><on_color>"green"</on_color><off_color>"gray"</off_color></led>
-      <label><text>" Z "</text></label><led><halpin>"wheel-z"</halpin><size>16</size><on_color>"green"</on_color><off_color>"gray"</off_color></led>
-    </hbox>
-  </labelframe>
-  <labelframe text="Spindle motor"><font>("Helvetica",11)</font>
-    <bar><halpin>"load"</halpin><min_>0</min_><max_>300</max_><fillcolor>"green"</fillcolor></bar>
-  </labelframe>
+  </tabs>
 </pyvcp>

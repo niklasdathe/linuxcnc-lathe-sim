@@ -19,7 +19,24 @@ net spindle-drive-fault               => pyvcp.drive-fault
 net load-stock-d pyvcp.stock-diameter => spindle-load.stock-diameter
 net load-stock-l pyvcp.stock-length   => spindle-load.stock-length
 
-net tailstock-position pyvcp.tailstock-position => tailstock.position
-net tailstock-quill    pyvcp.tailstock-quill    => tailstock.quill
+net tailstock-position pyvcp.tailstock-position => tailstock.position wheel.tail
+net tailstock-quill    pyvcp.tailstock-quill    => tailstock.quill wheel.quill
 net tailstock-room     tailstock.room           => pyvcp.tailstock-room
 net tailstock-hit                               => pyvcp.tailstock-hit
+
+# hand wheel; its number for what holds it is explained in the README
+net wheel-panel-on            pyvcp.wheel-on            => wheel.on
+net wheel-panel-safe          pyvcp.wheel-safe          => wheel.safe
+net wheel-panel-step          pyvcp.wheel-step          => wheel.step
+net wheel-panel-bar-diameter  pyvcp.wheel-bar-diameter  => wheel.bar-diameter
+net wheel-panel-bar-length    pyvcp.wheel-bar-length    => wheel.bar-length
+net wheel-panel-bar-new       pyvcp.wheel-bar-new       => wheel.bar-new
+net wheel-panel-bar-same      pyvcp.wheel-bar-same      => wheel.bar-same
+net wheel-panel-known         wheel.bar-known          => pyvcp.wheel-bar-known
+net wheel-panel-state         wheel.state              => pyvcp.wheel-state
+loadrt conv_float_s32 names=wheel_count
+addf wheel_count servo-thread
+net wheel-panel-turns         pyvcp.wheel              => wheel_count.in
+net wheel-panel-counts        wheel_count.out          => wheel.counts
+net wheel-panel-x             pyvcp.wheel-switch.X     => wheel.on-x
+net wheel-panel-z             pyvcp.wheel-switch.Z     => wheel.on-z
