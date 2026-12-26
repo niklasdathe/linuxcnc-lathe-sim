@@ -131,6 +131,7 @@ class StopCircuit:
     def __init__(self):
         self.k1 = self.k2 = False
         self.weld1 = self.weld2 = False  # contacts welded together: the contactor never opens again
+        self.mirror_bridged = False  # the wire of the mirror contacts is shorted: always says "open"
         self.stop2_stuck = False  # the stop button's second contact does not open
 
     def step(self, latch: bool, magnet: bool, stop: bool, ret: bool) -> None:
@@ -144,4 +145,4 @@ class StopCircuit:
     @property
     def released(self) -> bool:
         """Mirror contacts of both in series."""
-        return not self.k1 and not self.k2
+        return self.mirror_bridged or not self.k1 and not self.k2

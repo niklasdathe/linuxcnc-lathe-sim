@@ -209,6 +209,12 @@ def test_one_fault_never_keeps_the_drives_on_and_is_found(fault):
     assert not m.ask() and not m.c.mains
 
 
+def test_bridged_mirror_contacts_are_found():
+    # Reference: as above; the check of the contactors must itself be checked
+    m = Lathe(mirror_bridged=True)
+    assert not m.ask() and not m.c.mains and m.p.state == dp.FAULT and "own contacts" in m.said[-1]
+
+
 def test_position_outside_the_travel_locks_homing_only():
     # Reference: [JOINT_0] limits. Setting the zero needs jogging, so the drives stay on
     m = Lathe(x=num("JOINT_0", "MAX_LIMIT") + 1.5)
