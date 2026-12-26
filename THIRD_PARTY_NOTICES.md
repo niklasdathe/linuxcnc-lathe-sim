@@ -46,6 +46,6 @@ SOFTWARE.
   installation (CI fetches it at a pinned commit); it is never copied into this repository.
 
 ## solidcore
-- `vismach/step_surfaces` is built with solidcore (github.com/tangency-labs/solidcore at 41c171a), Apache License 2.0,
+- `vismach/step_surfaces` is built with solidcore (github.com/tangency-labs/solidcore at 91bb553), Apache License 2.0,
   Copyright (c) 2020-2026 NVIDIA CORPORATION & AFFILIATES. No source of it is in this repository; a built
   program that is passed on needs solidcore's `LICENSE` and `NOTICE` beside it.
