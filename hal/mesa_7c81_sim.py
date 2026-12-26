@@ -49,8 +49,8 @@ def gpio(name: str) -> int:
 # the watchdog, so everything is off then.
 PWM, SPINDLE_ON, AXES_ON, BACKWARDS = gpio("P1-1"), gpio("P1-14"), gpio("P1-16"), gpio("P1-17")
 COOLANT, LATCH, CONTACTORS = gpio("P2-1"), gpio("P2-14"), gpio("P2-16")
-INPUTS = {"probe": gpio("P1-10"), "wheel-on-x": gpio("P2-10"), "wheel-on-z": gpio("P2-13"), "latch": gpio("P7-1"), "magnet": gpio("P7-14"),
-          "after-stop": gpio("P7-2"), "released": gpio("P7-15"), "spindle-still": gpio("P7-3"), "no-alarm": gpio("P7-16")}
+INPUTS = {"probe": gpio("P1-10"), "wheel-on-x": gpio("P2-10"), "wheel-on-z": gpio("P2-13"), "latch": gpio("P2-2"), "magnet": gpio("P2-3"),
+          "after-stop": gpio("P2-4"), "released": gpio("P2-5"), "spindle-still": gpio("P2-6"), "no-alarm": gpio("P2-7")}
 
 
 def identity() -> bytearray:
