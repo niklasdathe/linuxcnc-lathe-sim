@@ -1,6 +1,6 @@
-# Stand-in for the 7I96S and everything on its terminals (mesa_7i96s_sim.py), loaded before intui_7i96s.hal.
+# Stand-in for the 7C81 and everything on its headers (mesa_7c81_sim.py), loaded before intui_7c81.hal.
 # Original configuration (proprietary, see LICENSE).
-loadusr -Wn bench [PYTHON_HAL]PYTHON [PYTHON_HAL](DIR)/mesa_7i96s_sim.py
+loadusr -Wn bench [PYTHON_HAL]PYTHON [PYTHON_HAL](DIR)/mesa_7c81_sim.py
 loadusr -Wn lid-sim [PYTHON_HAL]PYTHON [PYTHON_HAL](DIR)/lid_sim.py
 loadusr -Wn turret-sim [PYTHON_HAL]PYTHON [PYTHON_HAL](DIR)/intui_turret_sim.py
 net bench-latch lid-sim.latch => bench.latch

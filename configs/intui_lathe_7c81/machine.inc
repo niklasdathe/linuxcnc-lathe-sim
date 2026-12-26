@@ -1,4 +1,4 @@
-# The real Intui lathe (niklasdathe/IntuiLATHE) on a Mesa 7I96S board, for LinuxCNC 2.10. Nothing is built yet: every value is read
+# The real Intui lathe (niklasdathe/IntuiLATHE) on a Mesa 7C81 board and a Raspberry Pi 5, for LinuxCNC 2.10. Nothing is built yet: every value is read
 # in a manual, calculated or chosen, none is measured. Limits, turret and lid equal configs/intui_lathe/machine.inc (tested).
 # Original LinuxCNC config assembly (proprietary, see LICENSE).
 
@@ -7,7 +7,7 @@ MACHINE = Intui lathe
 
 [HAL]
 HALUI = halui
-HALFILE = ../../hal/intui_7i96s.hal
+HALFILE = ../../hal/intui_7c81.hal
 
 [EMCMOT]
 SERVO_PERIOD = 1000000
@@ -18,12 +18,16 @@ MAX_LINEAR_VELOCITY = 166.666667
 DEFAULT_LINEAR_ACCELERATION = 2000.000
 MAX_LINEAR_ACCELERATION = 2000.000
 
-# The board. Address: jumpers of the 7I96S for 10.10.10.10 (its manual). The computer's port gets 10.10.10.1.
+# The board on the Pi's header. SPI: hm2_spix(9) tested 50 MHz writing and 33 MHz reading on this board and advises one step less.
 [BOARD]
-ADDRESS = 10.10.10.10
-FIREWALL = auto
+SPI_WRITE_KHZ = 33333
+SPI_READ_KHZ = 25000
 # the board opens its outputs when it hears nothing for this long
 WATCHDOG_NS = 5000000
+
+# RS485: a USB adapter on the Pi
+[BUS]
+PORT = /dev/ttyUSB0
 
 [SPINDLE_0]
 MAX_FORWARD_VELOCITY = 3500.000
@@ -108,11 +112,11 @@ BRAKE_S = 3.0
 # Spindle drive (StepperOnline A6-RS 1.5 kW, speed mode)
 [SPINDLE_DRIVE]
 BELT = 1.5
-# C04.4B. The board gives 5 V at most: 6000 rpm at the motor, 4000 at the spindle
+# C04.4B. The interface board gives 5 V at most: 6000 rpm at the motor, 4000 at the spindle
 RPM_AT_10V = 12000
 RPM_AT_5V = 4000
 RAMP_RPM_PER_S = 2000
-# smooths to a voltage; manual of the 7I96S: chosen
+# the interface board smooths it to a voltage; chosen
 PWM_HZ = 20000
 # the encoder takes away what offset and belt leave over
 TRIM_I = 2.0
@@ -125,8 +129,8 @@ RATED_NM = 4.78
 
 # Hand wheel with 100 clicks per turn
 [WHEEL]
-# mm per click, chosen
-STEP = 0.01
+# mm per count, four counts per click: 0.01 mm per click, chosen
+COUNT = 0.0025
 
 # Turret sequence (hal/intui_turret.py). Values from IntuiLATHE mechanics/params/turret.yaml 0.2.0,
 # calculated or read there, nothing is measured. Lengths in mm.

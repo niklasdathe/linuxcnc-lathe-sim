@@ -97,8 +97,9 @@ def tailstock_least_room() -> float | None:
         return None
 
 
-def launch_env() -> dict[str, str]:
-    """Environment for the `linuxcnc` launcher: no `DISPLAY`; fallback RTAPI UID when root.
+def launch_env(ini: str) -> dict[str, str]:
+    """Environment for the `linuxcnc` launcher of this staged ini: no `DISPLAY`; fallback RTAPI UID when root; a simulated board
+    for the inis that want one (bench.py).
 
     `rtapi_app` refuses to run as root unless `RTAPI_UID` names a fallback user
     (LinuxCNC `uspace_rtapi_main.cc`); containers that run as root get `nobody` (65534).
@@ -107,7 +108,9 @@ def launch_env() -> dict[str, str]:
     env.pop("DISPLAY", None)
     if os.geteuid() == 0 and not env.get("RTAPI_UID"):
         env["RTAPI_UID"] = "65534"
-    return env
+    from bench import with_board  # noqa: PLC0415
+
+    return with_board(env, ini)
 
 
 def lcnc_python(lcnc_dir: str) -> str:
@@ -510,7 +513,7 @@ def run_outer(args: argparse.Namespace) -> int:
             fh.write(f"#!/bin/sh\nexec {lcnc_python(lcnc)} {self_path} --driver --config {driver_cfg}\n")
         os.chmod(driver_sh, 0o755)
 
-        env = launch_env()
+        env = launch_env(ini_copy)
         proc = subprocess.run(
             ["bash", "-c", f'source "{rip_env}" && exec "{launcher}" -r "{ini_copy}"'],
             env=env,

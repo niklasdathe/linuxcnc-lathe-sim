@@ -90,7 +90,7 @@ def run_session(
         os.chmod(driver_sh, 0o755)
         proc = subprocess.run(
             ["bash", "-c", f'source "{rip_env}" && exec "{launcher}" -r "{ini_copy}"'],
-            env=launch_env(),
+            env=launch_env(ini_copy),
             capture_output=True,
             text=True,
             timeout=timeout + 40.0,

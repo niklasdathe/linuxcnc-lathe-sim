@@ -1,3 +1,0 @@
-# After intui_7i96s.hal, on the bench only: Python answers slower than the board, so wait longer for its packets.
-# Original configuration (proprietary, see LICENSE).
-setp hm2_7i96s.0.packet-read-timeout [BENCH]READ_TIMEOUT_NS

@@ -209,16 +209,14 @@ def main() -> int:
     power = DrivePower(PowerConfig.from_ini(ini.find))
     rated, belt = float(ini.find("SPINDLE_DRIVE", "RATED_NM")), float(ini.find("SPINDLE_DRIVE", "BELT"))
     h = hal.component("power")
-    for name in ("ask", "wanted", "lid-ok", "lid-shut", "latch", "magnet", "after-stop", "released", "no-alarm", "x-off", "z-off", "still",
+    for name in ("ask", "wanted", "lid-ok", "lid-shut", "latch", "magnet", "after-stop", "released", "no-alarm", "x-answers", "z-answers", "still",
                  "spindle-still", "machine-on"):
         h.newpin(name, hal.HAL_BIT, hal.HAL_IN)
-    for name in ("x-errors", "z-errors"):
-        h.newpin(name, hal.HAL_U32, hal.HAL_IN)
     for name in ("x-counts", "z-counts", "spindle-drive-rpm", "spindle-drive-torque"):
         h.newpin(name, hal.HAL_S32, hal.HAL_IN)
     for name in ("x-steps", "z-steps", "spindle-cmd", "encoder-rpm", "vx", "vz"):
         h.newpin(name, hal.HAL_FLOAT, hal.HAL_IN)
-    for name in ("close", "talk", "quiet", "ok", "valid", "lock-homing", "stop-pressed", "axes-on", "spindle-on"):
+    for name in ("close", "talk", "ok", "valid", "lock-homing", "stop-pressed", "axes-on", "spindle-on"):
         h.newpin(name, hal.HAL_BIT, hal.HAL_OUT)
     for name in ("x-offset", "z-offset", "x-drive", "z-drive"):  # x-drive: what the encoder says, for setting the zero
         h.newpin(name, hal.HAL_FLOAT, hal.HAL_OUT)
@@ -227,7 +225,7 @@ def main() -> int:
     load = hal.component("spindle-load")
     for name in ("percent", "torque"):
         load.newpin(name, hal.HAL_FLOAT, hal.HAL_OUT)
-    h["quiet"] = h["lock-homing"] = True
+    h["lock-homing"] = True
     load.ready()
     h.ready()
     command, status, turned = None, linuxcnc.stat(), 0.0
@@ -245,10 +243,10 @@ def main() -> int:
             power.step(now, SimpleNamespace(
                 ask=h["ask"], wanted=h["wanted"], safe=h["lid-ok"] and h["lid-shut"] and not pressed,
                 cut=not (h["after-stop"] and h["magnet"]), released=h["released"], no_alarm=h["no-alarm"],
-                answers={a: h[f"{a}-errors"] == 0 and not h[f"{a}-off"] for a in AXES}, counts={a: h[f"{a}-counts"] for a in AXES},
+                answers={a: h[f"{a}-answers"] for a in AXES}, counts={a: h[f"{a}-counts"] for a in AXES},
                 steps={a: h[f"{a}-steps"] for a in AXES}, still=abs(h["vx"]) + abs(h["vz"]) < 1e-6, spindle_still=h["spindle-still"],
                 encoder_rpm=h["encoder-rpm"], drive_rpm=h["spindle-drive-rpm"]))
-            h["close"], h["talk"], h["quiet"], h["state"] = power.close, power.talk, not power.talk, power.state
+            h["close"], h["talk"], h["state"] = power.close, power.talk, power.state
             for a in AXES:
                 h[f"{a}-offset"], h[f"{a}-drive"] = power.offset[a], power.cfg.position(a, h[f"{a}-counts"])
             h["valid"], h["lock-homing"], h["stop-pressed"] = power.valid, not power.valid, pressed
