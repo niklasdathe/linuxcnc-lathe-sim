@@ -26,7 +26,7 @@ import sys
 import time
 from dataclasses import dataclass, fields
 
-RAPID, FEED, ARC = 1, 2, 3  # motion.motion-type
+JOG, RAPID, FEED, ARC = 0, 1, 2, 3  # motion.motion-type; 0 also stands for no motion
 CELL = 0.1  # mm, length of one cell of the stock profile
 MIN_CHIP = 0.01  # mm; Kienzle's law is not used below this thickness
 STEEL = 7.85e-6  # kg/mm^3
@@ -127,7 +127,7 @@ class SpindleLoad:
         c, turning = self.cfg, max(abs(rpm) - self.slip, 0.0)
         torque = 0.0
         last, self._at = self._at, (x, z)
-        if self.outer and last and not threading and q in (1, 2, 3, 4) and motion in (RAPID, FEED, ARC):
+        if self.outer and last and not threading and q in (1, 2, 3, 4) and motion in (JOG, RAPID, FEED, ARC):
             dx, dz = x - last[0], z - last[1]
             n = max(1, math.ceil(math.hypot(dx, dz) / CELL))
             rate = moment = 0.0

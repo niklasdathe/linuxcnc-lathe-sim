@@ -9,3 +9,16 @@ net z-drive      power.z-drive        => pyvcp.z-drive
 net wheel-on-x                        => pyvcp.wheel-x
 net wheel-on-z                        => pyvcp.wheel-z
 net load-percent spindle-load.percent => pyvcp.load
+
+# hand wheel; its number for what holds it is explained in the README
+net wheel-panel-on            pyvcp.wheel-on            => wheel.on
+net wheel-panel-safe          pyvcp.wheel-safe          => wheel.safe
+net wheel-panel-step          pyvcp.wheel-step          => wheel.step
+net wheel-panel-bar-diameter  pyvcp.wheel-bar-diameter  => wheel.bar-diameter
+net wheel-panel-bar-length    pyvcp.wheel-bar-length    => wheel.bar-length
+net wheel-panel-bar-new       pyvcp.wheel-bar-new       => wheel.bar-new
+net wheel-panel-bar-same      pyvcp.wheel-bar-same      => wheel.bar-same
+net wheel-panel-known         wheel.bar-known          => pyvcp.wheel-bar-known
+net wheel-panel-state         wheel.state              => pyvcp.wheel-state
+net wheel-panel-tail          pyvcp.wheel-tail         => wheel.tail
+net wheel-panel-quill         pyvcp.wheel-quill        => wheel.quill

@@ -8,6 +8,10 @@ MACHINE = Intui lathe
 [HAL]
 HALUI = halui
 HALFILE = ../../hal/intui_7c81.hal
+HALFILE = ../../hal/hand_wheel.hal
+HALCMD = net wheel-counts => wheel.counts
+HALCMD = net wheel-on-x => wheel.on-x
+HALCMD = net wheel-on-z => wheel.on-z
 
 [EMCMOT]
 SERVO_PERIOD = 1000000
@@ -127,10 +131,77 @@ ENCODER_SCALE = 2400
 # maker's datasheet
 RATED_NM = 4.78
 
-# Hand wheel with 100 clicks per turn
+# Manual machining with the hand wheel (hal/hand_wheel.py). Every value is chosen or, where it says so, assumed; none was tried on metal.
 [WHEEL]
-# mm per count, four counts per click: 0.01 mm per click, chosen
-COUNT = 0.0025
+# 100 clicks per turn; four counts per click
+COUNTS_PER_CLICK = 4
+# mm/s in the air
+FAST = 40.0
+# chuck Paulimot 4031; its jaws reach to 62 while they hold D100 from outside (assumed in IntuiLATHE turret/reach.py) and less by as much
+# as a bar is thinner
+CHUCK_D = 100.0
+JAW_REACH = 62.0
+LARGEST = 100.0
+LONGEST = 200.0
+CLEAR_Z = 1.0
+CLEAR_X = 0.5
+# circle of the turret's bores (IntuiLATHE turret.yaml, disc.bore_r)
+BORE_R = 58.0
+# mm that a tool's offset may differ from where its shape puts the tip: refuses a tool that nobody measured (chosen)
+OFFSET_NEAR = 5.0
+# live centre in front of the quill (IntuiLATHE tailstock.yaml, centre)
+CENTRE_OUT = 20.0
+CENTRE_D = 18.0
+CENTRE_TIP = 4.0
+# depth of a cut, mm: with the usual direction, away from the chuck, inside a bore
+DEPTH = 1.0
+DEPTH_BACK = 0.3
+DEPTH_BORE = 0.4
+# feed, mm per turn: turning, parting, drills per mm of their diameter; below the least a chip only rubs
+FEED = 0.15
+FEED_PART = 0.05
+FEED_DRILL = 0.012
+FEED_LEAST = 0.01
+# what the spindle motor holds for ever, as in [SPINDLE_LOAD] of the simulator, and the share a cut by hand may take
+RATED_NM = 6.13
+BASE_RPM = 2000
+TORQUE_SHARE = 0.7
+# the bar: share of its yield strength, bend in mm, length over diameter without a centre (8: IntuiCAM, slender.rs)
+STRESS_SHARE = 0.5
+BEND = 0.1
+SLENDER = 8.0
+# measured load in percent that ends the cut after this long
+LOAD_LIMIT = 110.0
+LOAD_S = 0.2
+
+# Tailstock (hal/tailstock.py): slid by hand, no sensor. Readings count from the spindle nose to the front of
+# its head. IntuiLATHE mechanics/params/tailstock.yaml 0.2.0 and components.yaml; a design, nothing is measured.
+[TAILSTOCK]
+JAW_FACE = 74.5
+JAW_Z = -100.0
+NEAR = 190.0
+PARKED = 440.0
+QUILL_BACK = 4.0
+QUILL_WORK = 23.0
+QUILL_D = 35.0
+HEAD_D = 68.0
+REAR_D = 78.0
+REAR_FROM = 60.0
+HEAD_L = 70.0
+COLUMN = 36.0
+# what rides on the X slide, from the tool plane (vismach/models/intui_lathe: turret_disc, x_lip)
+INDEX_X = 90.0
+DISC_D = 146.0
+DISC_FRONT = 8.0
+DISC_BACK = 38.0
+# lugs behind the outside tools, flat towards the spindle axis (IntuiLATHE turret.yaml slot.lug_r, lug_z)
+LUG_REACH = 80.0
+# and hollowed for the quill: 92.5 - 37 / 2 in front of it (slot.quill_at, quill_d)
+LUG_HOLLOW = 74.0
+LUG_BACK = 32.0
+SLIDE_FRONT = 40.0
+SLIDE_BACK = 160.0
+SLIDE_REACH = 65.0
 
 # Turret sequence (hal/intui_turret.py). Values from IntuiLATHE mechanics/params/turret.yaml 0.2.0,
 # calculated or read there, nothing is measured. Lengths in mm.

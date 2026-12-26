@@ -2,66 +2,99 @@
 <!-- AXIS side panel of the Intui lathe (PyVCP). Pins are connected in postgui_panel.hal.
      Original configuration (proprietary, see LICENSE). -->
 <pyvcp>
-  <labelframe text="Lid">
-    <font>("Helvetica",12)</font>
+  <tabs>
+    <names>["Lathe","Hand wheel"]</names>
     <vbox>
-      <relief>FLAT</relief><bd>4</bd>
-      <hbox><label><text>"Shut, latched"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
-        <led><halpin>"lid-shut"</halpin><size>20</size><on_color>"green"</on_color><off_color>"grey"</off_color></led></hbox>
-      <hbox><button><halpin>"lid-ask"</halpin><text>"Unlock"</text><font>("Helvetica",12)</font></button>
-        <checkbutton><halpin>"lid-lift"</halpin><text>"Lift lid"</text><font>("Helvetica",12)</font></checkbutton></hbox>
-      <checkbutton><halpin>"stop"</halpin><text>"Stop button in"</text><font>("Helvetica",12)</font></checkbutton>
+      <labelframe text="Lid">
+        <font>("Helvetica",12)</font>
+        <vbox>
+          <relief>FLAT</relief><bd>4</bd>
+          <hbox><label><text>"Shut, latched"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <led><halpin>"lid-shut"</halpin><size>20</size><on_color>"green"</on_color><off_color>"grey"</off_color></led></hbox>
+          <hbox><button><halpin>"lid-ask"</halpin><text>"Unlock"</text><font>("Helvetica",12)</font></button>
+            <checkbutton><halpin>"lid-lift"</halpin><text>"Lift lid"</text><font>("Helvetica",12)</font></checkbutton></hbox>
+          <checkbutton><halpin>"stop"</halpin><text>"Stop button in"</text><font>("Helvetica",12)</font></checkbutton>
+        </vbox>
+      </labelframe>
+      <labelframe text="Turret">
+        <font>("Helvetica",12)</font>
+        <vbox>
+          <relief>FLAT</relief><bd>4</bd>
+          <hbox><label><text>"Station"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <s32><halpin>"station"</halpin><format>"d"</format><font>("Helvetica",24)</font><width>3</width></s32></hbox>
+          <hbox><label><text>"Clamped"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <led><halpin>"locked"</halpin><size>20</size><on_color>"green"</on_color><off_color>"grey"</off_color></led></hbox>
+          <hbox><label><text>"Moving"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <led><halpin>"moving"</halpin><size>20</size><on_color>"yellow"</on_color><off_color>"grey"</off_color></led></hbox>
+          <hbox><label><text>"Fault"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <led><halpin>"faulted"</halpin><size>20</size><on_color>"red"</on_color><off_color>"grey"</off_color></led></hbox>
+          <button><halpin>"home"</halpin><text>"Home turret"</text><font>("Helvetica",12)</font></button>
+        </vbox>
+      </labelframe>
+      <labelframe text="Tailstock">
+        <font>("Helvetica",12)</font>
+        <vbox>
+          <relief>FLAT</relief><bd>4</bd>
+          <hbox><label><text>"On its scale"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <spinbox><halpin>"tailstock-position"</halpin><min_>190</min_><max_>440</max_><initval>440</initval><resolution>1</resolution>
+              <format>"3.0f"</format><font>("Helvetica",12)</font><width>5</width></spinbox></hbox>
+          <hbox><label><text>"Quill out"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <spinbox><halpin>"tailstock-quill"</halpin><min_>4</min_><max_>32</max_><initval>4</initval><resolution>1</resolution>
+              <format>"3.0f"</format><font>("Helvetica",12)</font><width>5</width></spinbox></hbox>
+          <hbox><label><text>"Room mm"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <number><halpin>"tailstock-room"</halpin><format>"4.0f"</format><font>("Helvetica",16)</font><width>5</width></number></hbox>
+          <hbox><label><text>"Hit"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <led><halpin>"tailstock-hit"</halpin><size>20</size><on_color>"red"</on_color><off_color>"grey"</off_color></led></hbox>
+        </vbox>
+      </labelframe>
+      <labelframe text="Spindle load">
+        <font>("Helvetica",12)</font>
+        <vbox>
+          <relief>FLAT</relief><bd>4</bd>
+          <bar><halpin>"load"</halpin><min_>0</min_><max_>300</max_><format>"3.0f"</format><canvas_width>170</canvas_width>
+            <bar_height>24</bar_height><bgcolor>"grey"</bgcolor>
+            <range1>(0,100,"green")</range1><range2>(101,300,"orange")</range2><range3>(301,302,"red")</range3></bar>
+          <label><text>"% of what the motor holds"</text><font>("Helvetica",10)</font></label>
+          <hbox><label><text>"Torque Nm"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <number><halpin>"torque"</halpin><format>"4.1f"</format><font>("Helvetica",16)</font><width>5</width></number></hbox>
+          <hbox><label><text>"Drive fault"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <led><halpin>"drive-fault"</halpin><size>20</size><on_color>"red"</on_color><off_color>"grey"</off_color></led></hbox>
+          <hbox><label><text>"Stock dia."</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <spinbox><halpin>"stock-diameter"</halpin><min_>0</min_><max_>100</max_><initval>0</initval><resolution>1</resolution>
+              <format>"3.0f"</format><font>("Helvetica",12)</font><width>5</width></spinbox></hbox>
+          <hbox><label><text>"Stock length"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <spinbox><halpin>"stock-length"</halpin><min_>0</min_><max_>200</max_><initval>100</initval><resolution>1</resolution>
+              <format>"3.0f"</format><font>("Helvetica",12)</font><width>5</width></spinbox></hbox>
+        </vbox>
+      </labelframe>
     </vbox>
-  </labelframe>
-  <labelframe text="Turret">
-    <font>("Helvetica",12)</font>
     <vbox>
-      <relief>FLAT</relief><bd>4</bd>
-      <hbox><label><text>"Station"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
-        <s32><halpin>"station"</halpin><format>"d"</format><font>("Helvetica",24)</font><width>3</width></s32></hbox>
-      <hbox><label><text>"Clamped"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
-        <led><halpin>"locked"</halpin><size>20</size><on_color>"green"</on_color><off_color>"grey"</off_color></led></hbox>
-      <hbox><label><text>"Moving"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
-        <led><halpin>"moving"</halpin><size>20</size><on_color>"yellow"</on_color><off_color>"grey"</off_color></led></hbox>
-      <hbox><label><text>"Fault"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
-        <led><halpin>"faulted"</halpin><size>20</size><on_color>"red"</on_color><off_color>"grey"</off_color></led></hbox>
-      <button><halpin>"home"</halpin><text>"Home turret"</text><font>("Helvetica",12)</font></button>
+      <labelframe text="Hand wheel">
+        <font>("Helvetica",12)</font>
+        <vbox>
+          <relief>FLAT</relief><bd>4</bd>
+          <checkbutton><halpin>"wheel-on"</halpin><text>"Manual machining"</text><font>("Helvetica",12)</font><initval>0</initval></checkbutton>
+          <checkbutton><halpin>"wheel-safe"</halpin><text>"Safe mode"</text><font>("Helvetica",12)</font><initval>1</initval></checkbutton>
+          <radiobutton><choices>["X","off","Z"]</choices><halpin>"wheel-switch"</halpin><initval>1</initval><orient>"HORIZONTAL"</orient><font>("Helvetica",12)</font></radiobutton>
+          <jogwheel><halpin>"wheel"</halpin><cpr>100</cpr><size>130</size></jogwheel>
+          <hbox><label><text>"Step mm"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <spinbox><halpin>"wheel-step"</halpin><min_>0.01</min_><max_>0.1</max_><initval>0.01</initval><resolution>0.01</resolution>
+              <format>"4.2f"</format><font>("Helvetica",12)</font><width>5</width></spinbox></hbox>
+          <hbox><label><text>"Bar dia."</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <spinbox><halpin>"wheel-bar-diameter"</halpin><min_>1</min_><max_>100</max_><initval>30</initval><resolution>1</resolution>
+              <format>"3.0f"</format><font>("Helvetica",12)</font><width>5</width></spinbox></hbox>
+          <hbox><label><text>"Bar length"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <spinbox><halpin>"wheel-bar-length"</halpin><min_>1</min_><max_>200</max_><initval>50</initval><resolution>1</resolution>
+              <format>"3.0f"</format><font>("Helvetica",12)</font><width>5</width></spinbox></hbox>
+          <hbox><button><halpin>"wheel-bar-new"</halpin><text>"New bar"</text><font>("Helvetica",12)</font></button>
+            <button><halpin>"wheel-bar-same"</halpin><text>"Same bar"</text><font>("Helvetica",12)</font></button></hbox>
+          <hbox><label><text>"Bar known"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <led><halpin>"wheel-bar-known"</halpin><size>20</size><on_color>"green"</on_color><off_color>"grey"</off_color></led></hbox>
+          <hbox><label><text>"Held by no."</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
+            <s32><halpin>"wheel-state"</halpin><format>"d"</format><font>("Helvetica",20)</font><width>3</width></s32></hbox>
+          <label><text>"0 free, the rest: README"</text><font>("Helvetica",10)</font></label>
+        </vbox>
+      </labelframe>
     </vbox>
-  </labelframe>
-  <labelframe text="Tailstock">
-    <font>("Helvetica",12)</font>
-    <vbox>
-      <relief>FLAT</relief><bd>4</bd>
-      <hbox><label><text>"On its scale"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
-        <spinbox><halpin>"tailstock-position"</halpin><min_>190</min_><max_>440</max_><initval>440</initval><resolution>1</resolution>
-          <format>"3.0f"</format><font>("Helvetica",12)</font><width>5</width></spinbox></hbox>
-      <hbox><label><text>"Quill out"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
-        <spinbox><halpin>"tailstock-quill"</halpin><min_>4</min_><max_>32</max_><initval>4</initval><resolution>1</resolution>
-          <format>"3.0f"</format><font>("Helvetica",12)</font><width>5</width></spinbox></hbox>
-      <hbox><label><text>"Room mm"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
-        <number><halpin>"tailstock-room"</halpin><format>"4.0f"</format><font>("Helvetica",16)</font><width>5</width></number></hbox>
-      <hbox><label><text>"Hit"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
-        <led><halpin>"tailstock-hit"</halpin><size>20</size><on_color>"red"</on_color><off_color>"grey"</off_color></led></hbox>
-    </vbox>
-  </labelframe>
-  <labelframe text="Spindle load">
-    <font>("Helvetica",12)</font>
-    <vbox>
-      <relief>FLAT</relief><bd>4</bd>
-      <bar><halpin>"load"</halpin><min_>0</min_><max_>300</max_><format>"3.0f"</format><canvas_width>170</canvas_width>
-        <bar_height>24</bar_height><bgcolor>"grey"</bgcolor>
-        <range1>(0,100,"green")</range1><range2>(101,300,"orange")</range2><range3>(301,302,"red")</range3></bar>
-      <label><text>"% of what the motor holds"</text><font>("Helvetica",10)</font></label>
-      <hbox><label><text>"Torque Nm"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
-        <number><halpin>"torque"</halpin><format>"4.1f"</format><font>("Helvetica",16)</font><width>5</width></number></hbox>
-      <hbox><label><text>"Drive fault"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
-        <led><halpin>"drive-fault"</halpin><size>20</size><on_color>"red"</on_color><off_color>"grey"</off_color></led></hbox>
-      <hbox><label><text>"Stock dia."</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
-        <spinbox><halpin>"stock-diameter"</halpin><min_>0</min_><max_>100</max_><initval>0</initval><resolution>1</resolution>
-          <format>"3.0f"</format><font>("Helvetica",12)</font><width>5</width></spinbox></hbox>
-      <hbox><label><text>"Stock length"</text><font>("Helvetica",12)</font><width>12</width><anchor>"w"</anchor></label>
-        <spinbox><halpin>"stock-length"</halpin><min_>0</min_><max_>200</max_><initval>100</initval><resolution>1</resolution>
-          <format>"3.0f"</format><font>("Helvetica",12)</font><width>5</width></spinbox></hbox>
-    </vbox>
-  </labelframe>
+  </tabs>
 </pyvcp>
