@@ -44,7 +44,8 @@ class Lathe:
         self.w = hw.HandWheel(CFG, TAIL, LIMITS, rated, hw.tools(FILE), hw.beside(FILE))
         assert self.w.new_bar(diameter, length, material)
         self.s = SimpleNamespace(on=True, safe=True, ready=True, axis=None, clicks=0, click=0.01, at=at, rpm=rpm, load=0.0, tool=tool,
-                                 offset=(0.0, 0.0), offset_ok=True, tail=TAIL.parked, quill=TAIL.quill_back, centred=False)
+                                 offset=(0.0, 0.0), offset_ok=True, table=(0.0, 0.0), homed=True,
+                                 tail=TAIL.parked, quill=TAIL.quill_back, centred=False)
         vars(self.s).update(kw)
         self.now = 100.0
 
@@ -69,6 +70,21 @@ class Lathe:
             if self.w.state not in (hw.FREE, hw.FEED) and free and self.s.at == before:
                 left = 0  # held
         return seen
+
+    def program(self, *way: tuple[float, float], step: float = 0.05, **kw) -> None:
+        """LinuxCNC runs a program: straight lines to these tips' places. The wheel only looks on."""
+        s, ready = self.s, self.s.ready
+        vars(s).update(ready=False, clicks=0, **kw)
+        for to in way:
+            a, n = s.at, max(1, math.ceil(math.dist(s.at, to) / step))
+            for k in range(1, n + 1):
+                s.at = tuple(p + (q - p) * k / n for p, q in zip(a, to))
+                self.now += DT
+                self.w.step(DT, self.now, s)
+        s.ready = ready
+        for _ in range(60):
+            self.now += DT
+            self.w.step(DT, self.now, s)
 
     @property
     def x(self) -> float:
@@ -129,8 +145,8 @@ def test_a_click_is_what_the_display_changes_by():
 # ---- crashes: no tool in no place gets nearer than the clearance to anything
 @pytest.mark.parametrize("tool", [1, 2, 3, 4, 7, 8])
 def test_the_chuck_is_never_reached(tool):
-    for diameter in (30.0, 100.0):
-        reach = max(CFG.chuck_d / 2.0, CFG.jaw_reach - (CFG.largest - diameter) / 2.0)
+    # Reference: IntuiLATHE design/spindle.py `jaw` (27.5 over the bar) and turret/reach.py OUTER_JAW_R (62)
+    for diameter, reach in ((30.0, 50.0), (60.0, 57.5), (70.0, 62.0), (100.0, 62.0)):
         lathe = Lathe(tool=tool, diameter=diameter, length=20.0, at=(min(diameter / 2 + 6.0, 64.0), 60.0), offset=(0.0, 0.0))
         lathe.w.limits = ((-35.0, 65.0), (-1000.0, 160.5))  # as if the end of the travel did not help
         seen = lathe.turn(1, -300.0, click=0.1)
@@ -338,6 +354,114 @@ def test_whatever_the_wheel_does_the_tool_stays_out_of_everything(tool):
     assert sum(lathe.w.bar.outer) <= uncut
 
 
+# ---- programs in between, and the next start
+FRONT = JAWS + 80.0
+
+
+def test_what_a_program_turns_is_known_afterwards():
+    # Reference: closed form, a cylinder turned to D20 over 40 mm and drilled D8.5 is a tube there
+    lathe = Lathe(at=(20.0, FRONT + 2.0))
+    lathe.program((10.0, FRONT + 2.0), (10.0, FRONT - 40.0), (20.0, FRONT - 40.0), (20.0, FRONT + 2.0))
+    bar, n = lathe.w.bar, round(40.0 / hw.CELL)
+    assert bar.outer[-n:] == pytest.approx([10.0] * n) and bar.outer[: -n - 1] == [15.0] * (len(bar.outer) - n - 1)
+    # so a cut 1 mm deep into the new diameter is allowed, and one at the old diameter is in the air
+    assert hw.TOO_DEEP not in lathe.turn(0, -11.0) and lathe.x == pytest.approx(9.0)
+    seen = lathe.turn(1, -10.0)
+    assert hw.TOO_DEEP not in seen and lathe.z < FRONT
+
+
+def test_the_bend_is_reckoned_with_the_neck_that_a_program_turned():
+    # Reference: closed form, a cantilever bends with 1 / d^4: a neck of D4 at the jaws holds no cut 70 mm in front of them
+    whole, necked = Lathe(at=(20.0, FRONT + 2.0)), Lathe(tool=3, at=(20.0, JAWS + 15.0))
+    necked.program((2.0, JAWS + 15.0), (2.0, JAWS + 12.0), (20.0, JAWS + 12.0), (20.0, FRONT + 2.0))
+    necked.s.tool = 1
+    for lathe in (whole, necked):
+        lathe.turn(0, -5.5)
+        seen = lathe.turn(1, -5.0)
+        assert (hw.TOO_HEAVY in seen) == (lathe is necked)
+
+
+def test_between_two_looks_too_much_bar_is_believed_never_too_little():
+    # Reference: closed form. The slides go round a corner between two looks: the straight line between them was never cut
+    lathe = Lathe(at=(20.0, FRONT + 2.0))
+    lathe.program((10.0, FRONT + 2.0), (20.0, FRONT - 5.0), step=100.0)
+    assert min(lathe.w.bar.outer) == 15.0
+
+
+@pytest.mark.parametrize("how", ["parted", "standing", "unknown tool"])
+def test_a_bar_that_cannot_be_known_has_to_be_entered_again(how):
+    lathe = Lathe(at=(20.0, JAWS + 30.0), tool={"parted": 3, "standing": 1, "unknown tool": 99}[how])
+    if how == "parted":
+        assert lathe.w.library[3].kind == "parting"
+        lathe.program((5.0, JAWS + 30.0))
+        assert lathe.w.bar is not None
+        lathe.program((-0.2, JAWS + 30.0), (20.0, JAWS + 30.0))
+    else:
+        lathe.program((20.5, JAWS + 30.0))
+        assert lathe.w.bar is not None
+        lathe.program((14.0, JAWS + 30.0), rpm=0.0 if how == "standing" else 1000.0)
+    assert lathe.w.bar is None and lathe.w.kept is None
+    assert lathe.turn(1, 5.0) == {hw.BAR}
+
+
+def test_after_a_start_the_slide_may_leave_the_axis_before_a_tool_is_known():
+    # the simulator starts at X 0, 20 mm in front of the bar
+    lathe = Lathe(tool=0, at=(0.0, FRONT + 20.0), rpm=0.0)
+    lathe.program((30.0, FRONT + 20.0), (30.0, FRONT - 20.0))
+    assert lathe.w.bar is not None
+    lathe.program((10.0, FRONT - 20.0))
+    assert lathe.w.bar is None
+
+
+def test_the_bar_before_the_lid_was_open_is_followed_too():
+    lathe = Lathe(at=(20.0, FRONT + 2.0))
+    lathe.w.doubt_bar()
+    lathe.program((10.0, FRONT + 2.0), (10.0, FRONT - 40.0), (20.0, FRONT - 40.0))
+    assert lathe.w.bar is None
+    lathe.w.same_bar()
+    assert min(lathe.w.bar.outer) == pytest.approx(10.0)
+
+
+def test_the_wheel_without_safe_mode_is_followed():
+    lathe = Lathe(at=(20.0, FRONT + 2.0), safe=False)
+    lathe.turn(0, -8.0, click=0.1)
+    lathe.turn(1, -10.0, click=0.1)
+    assert lathe.w.bar.outer[-50] == pytest.approx(12.0)
+
+
+def test_the_bar_is_kept_for_the_next_start(tmp_path):
+    lathe, path = Lathe(at=(20.0, FRONT + 2.0), material=2), str(tmp_path / "bar.json")
+    disk = hw.BarFile(path)
+    disk.update(lathe.w, still=True)
+    assert os.path.exists(path)
+    lathe.program((10.0, FRONT + 2.0), (10.0, FRONT - 40.0))
+    disk.update(lathe.w, still=False)
+    assert not os.path.exists(path)  # a crash here must not leave the bar of before the cut
+    disk.update(lathe.w, still=True)
+    bar, material = hw.Bar.load(path, JAWS, CFG)
+    assert (bar.outer, bar.inner, bar.front, material) == (lathe.w.bar.outer, lathe.w.bar.inner, lathe.w.bar.front, 2)
+    lathe.w.forget_bar()
+    disk.update(lathe.w, still=True)
+    assert not os.path.exists(path) and hw.Bar.load(path, JAWS, CFG) is None
+
+
+def test_a_file_that_is_no_bar_is_not_taken(tmp_path):
+    path = str(tmp_path / "bar.json")
+    hw.Bar(30.0, 80.0, JAWS).save(path, 0)
+    with open(path, encoding="utf-8") as fh:
+        good = json.load(fh)
+    assert hw.Bar.load(path, JAWS, CFG) and hw.Bar.load(path, JAWS + 1.0, CFG) is None  # another chuck
+    n = len(good["outer"])
+    for wrong in ({"r": 60.0}, {"outer": [16.0] * n}, {"inner": [15.5] * n}, {"inner": []}, {"outer": [math.nan] * n}, {"material": 9}, {"r": None}):
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(good | wrong, fh)
+        assert hw.Bar.load(path, JAWS, CFG) is None, wrong
+    for text in ("", "[]", json.dumps(good)[:-9]):
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        assert hw.Bar.load(path, JAWS, CFG) is None
+
+
 # ---- in LinuxCNC
 def at(r, key):
     return r[key][0]
@@ -388,3 +512,17 @@ def test_live_nothing_else_moves_the_slides_meanwhile(lcnc):
     assert r["wheel_after"] == pytest.approx(-0.5, abs=1e-3)
     assert not r["known_while_open"] and states(r, "open") == {hw.NOT_READY} and states(r, "shut") == {hw.BAR}
     assert at(r, "open") == at(r, "shut") and at(r, "same_bar")[0] == pytest.approx(at(r, "shut")[0] - 0.5, abs=1e-3)
+
+
+def test_live_a_program_and_a_restart_in_between(lcnc, tmp_path):
+    # Reference: closed form. A program turns the bar (D30, front at Z -20) to D20 over 20 mm; X is the radius
+    r = run(lcnc, "program_between", keep=str(tmp_path))
+    assert r["ready"] and r["known_after"] and not r["messages"]
+    n = round(20.0 / hw.CELL)
+    bar, material = hw.Bar.load(str(tmp_path / "hand_wheel_bar.json"), JAWS, CFG)
+    assert material == 0 and bar.outer[-n + 1:] == pytest.approx([10.0] * (n - 1), abs=0.002) and bar.outer[: -n - 1] == [15.0] * (len(bar.outer) - n - 1)
+    # standing, the wheel stops at the new diameter and not at the old one
+    assert hw.SPINDLE in states(r, "bar_at_rest") and 10.0 < at(r, "bar_at_rest")[0] < 10.2
+    r = run(lcnc, "after_the_restart", keep=str(tmp_path))
+    assert r["ready"] and r["asks"] == [0, 1] and states(r, "before") == {hw.BAR}
+    assert r["same"] == [1, 0] and hw.SPINDLE in states(r, "bar_at_rest") and 10.0 < at(r, "bar_at_rest")[0] < 10.2

@@ -133,9 +133,10 @@ SLIDE_REACH = 65.0
 COUNTS_PER_CLICK = 1
 # mm/s in the air
 FAST = 40.0
-# chuck Paulimot 4031; its jaws reach to 62 while they hold D100 from outside (assumed in IntuiLATHE turret/reach.py) and less by as much
-# as a bar is thinner
+# chuck Paulimot 4031; its inner jaws stand out 27.5 over the bar (IntuiLATHE design/spindle.py, jaw), inner and outer ones reach 62 at
+# most (turret/reach.py). Both assumed until the chuck is measured (IntuiLATHE issue 215); the larger is taken for every bar
 CHUCK_D = 100.0
+JAW_STEP = 27.5
 JAW_REACH = 62.0
 LARGEST = 100.0
 LONGEST = 200.0

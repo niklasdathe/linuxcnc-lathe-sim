@@ -16,6 +16,10 @@ and refuses, before the tool gets there:
 In the cut the slide goes no faster than the feed allows; turning the wheel faster is dropped, so the slide stops with the wheel.
 Backing out of the cut is always possible. While manual machining is on, programs, typed moves and jogs from the keyboard are held.
 
+What programs, typed moves, keyboard jogs and the wheel without safe mode take off the bar is followed too. Where that cannot be
+known, the bar has to be entered again: a tool that is not known or not measured near the bar, a tool that ran into the bar while
+the spindle stood, a part cut off. The shape is kept in a file for the next start; it counts only after *Same bar* is pressed.
+
     Fc = kc1.1 * w * f * h^-mc    w width of the chip, f feed per turn, h chip thickness = f (edge near 90 deg)
 
 Reference: O. Kienzle, VDI-Z 94 (1952). Bending: beam held at the jaws (closed form), with a centre also held at its end.
@@ -29,6 +33,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import signal
 import sys
 import time
 from dataclasses import dataclass, field, fields
@@ -47,6 +52,7 @@ SKIN = 0.005  # mm that a tool may take off on its way back over a surface that 
 UNIT = 0.0001  # mm per count handed to LinuxCNC
 DEEP_STATION = 1  # IntuiLATHE turret.yaml slot.deep
 STILL_S = 0.2  # the slides stand once their place has not changed for this long
+NEAR = 5.0  # mm over the bar within which a tool of unknown shape may have cut it
 LAG = 5.0  # mm that LinuxCNC may be behind; at 40 mm/s and 500 mm/s^2 it is 1.6 (v^2 / 2a)
 
 
@@ -79,7 +85,8 @@ class WheelConfig:
     counts_per_click: float
     fast: float  # mm/s in the air
     chuck_d: float
-    jaw_reach: float  # radius that the jaws reach to while they hold the largest bar
+    jaw_step: float  # that the jaws stand out over the surface of the bar
+    jaw_reach: float  # radius that they reach at most
     largest: float  # diameter of that bar
     longest: float  # bar in front of the jaws
     clear_z: float  # in front of the jaws and of the tailstock
@@ -257,6 +264,34 @@ class Bar:
                         self.outer[k] = max(i, a)
         return edge, other
 
+    def cut_off(self) -> bool:
+        """Whether a piece in front has come off: nothing is left at a place that has bar in front of it."""
+        left = [o - i > 1e-9 for o, i in zip(self.outer, self.inner)]
+        return False in left and True in left[left.index(False):]
+
+    def save(self, path: str, material: int) -> None:
+        with open(path + ".new", "w", encoding="utf-8") as fh:
+            json.dump({"jaw_z": self.jaw_z, "r": self.r, "material": material, "outer": self.outer, "inner": self.inner}, fh)
+        os.replace(path + ".new", path)  # whole or not at all
+
+    @classmethod
+    def load(cls, path: str, jaw_z: float, cfg: WheelConfig) -> tuple["Bar", int] | None:
+        """The bar of the last run and its material; None if there is none, or nothing that can be a bar on this lathe."""
+        try:
+            with open(path, encoding="utf-8") as fh:
+                q = json.load(fh)
+            r, material, outer, inner = float(q["r"]), int(q["material"]), [float(v) for v in q["outer"]], [float(v) for v in q["inner"]]
+            good = (q["jaw_z"] == jaw_z and 0.0 < r <= cfg.largest / 2.0 and 0 <= material < len(MATERIALS)
+                    and 1.0 <= len(outer) * CELL <= cfg.longest + CELL and len(inner) == len(outer)
+                    and all(0.0 <= i <= o <= r for i, o in zip(inner, outer)))
+        except (OSError, ValueError, TypeError, KeyError):
+            return None
+        if not good:
+            return None
+        bar = cls(2.0 * r, len(outer) * CELL, jaw_z)
+        bar.outer, bar.inner = outer, inner
+        return bar, material
+
     def thinnest(self, z: float) -> float:
         """Smallest radius between the jaws and z."""
         n = len(self.cells(self.jaw_z, z))
@@ -276,14 +311,17 @@ class Move:
 class HandWheel:
     """`step` takes `on`, `safe`, `ready` (machine on, homed, in manual mode, lid shut, nothing runs), `axis` (0 X, 1 Z, None off),
     `clicks` since the last call, `click` (mm that the display changes by: X as a diameter), `at` (commanded machine x, z), `rpm`
-    (measured, M3 positive), `load` (percent), `tool`, `offset` (applied, x and z), `offset_ok`, `tail` and `quill` (the
+    (measured, M3 positive), `load` (percent), `tool`, `offset` (applied, x and z), `offset_ok`, `table` (the tool's own offset in the
+    tool table, applied or not), `homed`, `tail` and `quill` (the
     tailstock on its scale) and `centred` (its centre is in the bar)."""
 
     def __init__(self, cfg: WheelConfig, tail: Tailstock, limits, rated, library: dict[int, Tool], neighbours: dict, stations: int = 8):
         self.cfg, self.tail, self.limits, self.rated = cfg, tail, limits, rated  # limits ((x0, x1), (z0, z1)), rated(rpm) in Nm
         self.library, self.neighbours, self.stations = library, neighbours, stations
         self.bar: Bar | None = None
-        self.material = MATERIALS[0]
+        self.kept: Bar | None = None  # the bar before the lid was open or LinuxCNC was started: perhaps another one now
+        self.material_no = 0
+        self.changed = False  # the bar since the caller has last put this back
         self.issued = [0, 0]  # way handed on, in UNIT
         self.state, self.limit, self.feed, self.torque = OFF, 0.0, 0.0, 0.0
         self._target: list[float] | None = None
@@ -300,13 +338,53 @@ class HandWheel:
     def new_bar(self, diameter: float, length: float, material: int) -> bool:
         c = self.cfg
         good = 0.0 < diameter <= c.largest and 1.0 <= length <= c.longest and 0 <= material < len(MATERIALS)
-        self.bar = Bar(diameter, length, self.tail.jaw_z) if good else None
-        self.material = MATERIALS[material] if good else MATERIALS[0]
+        self.bar, self.kept, self.changed = Bar(diameter, length, self.tail.jaw_z) if good else None, None, True
+        self.material_no = material if good else 0
         self._target = None
         return good
 
+    @property
+    def material(self) -> Material:
+        return MATERIALS[self.material_no]
+
     def forget_bar(self) -> None:
-        self.bar = None
+        self.bar = self.kept = None
+        self.changed = True
+
+    def doubt_bar(self) -> None:
+        """It may be another one now: `same_bar` takes it back."""
+        if self.bar is not None:
+            self.bar, self.kept = None, self.bar
+
+    def same_bar(self) -> None:
+        if self.kept is not None:
+            self.bar, self.kept, self._target = self.kept, None, None
+
+    def _follow(self, s, tool: Tool | None, before: tuple[float, float]) -> None:
+        """Something else than the wheel has moved the slides. What the tool passed is taken off where that is sure: at the places
+        where it was seen, and between two of them if only Z moved. Otherwise a little too much bar is believed, never too little."""
+        bar = self.bar or self.kept
+        if bar is None or not s.homed:
+            return
+        if tool is None or not self.measured(s, tool, s.table):
+            # after a start no tool is known yet: straight away from the axis with the spindle at rest it takes nothing off
+            away = abs(s.rpm) < 50.0 and s.at[0] > before[0] and abs(s.at[1] - before[1]) < UNIT
+            if s.at[0] < bar.r + NEAR and not away:
+                self.forget_bar()
+            return
+        x, z = s.at[0] - s.table[0], s.at[1] - s.table[1]
+        if x + min(min(p.lo) for p in tool.pieces) > bar.r or z + min(p.z0 for p in tool.pieces) > bar.front:
+            return
+        if abs(s.rpm) < 50.0 and sum(bar.touch(tool, x, z)) > 1e-6:
+            self.forget_bar()  # it stands where the bar should be: the bar was moved, or is not what was entered
+            return
+        places = [z]
+        if abs(before[0] - s.at[0]) < UNIT and abs(before[1] - s.at[1]) < LAG:  # the tip over the middle of each cell on its way
+            places += [bar.jaw_z + (k + 0.5) * CELL for k in bar.cells(*sorted((before[1] - s.table[1], z)))]
+        if sum(sum(bar.touch(tool, x, place, cut=True)) for place in places) > 1e-6:
+            self.changed = True
+            if bar.cut_off():
+                self.forget_bar()
 
     # ---- obstacles
     def _gaps(self, s, tool: Tool, x: float, z: float) -> tuple[tuple[int, float], ...]:
@@ -315,7 +393,7 @@ class HandWheel:
         tx, tz = x - s.offset[0], z - s.offset[1]
         (x0, x1), (z0, z1) = self.limits
         limit = min(x - x0, x1 - x, z - z0, z1 - z)
-        jaw = max(c.chuck_d / 2.0, c.jaw_reach - (c.largest / 2.0 - self.bar.r))
+        jaw = max(c.chuck_d / 2.0, min(c.jaw_reach, self.bar.r + c.jaw_step))
         chuck = (-1e3, t.jaw_z, jaw)
         head = s.tail - t.jaw_face + t.jaw_z  # front of the tailstock in machine Z
         nose = head - s.quill
@@ -363,10 +441,11 @@ class HandWheel:
             return x + self.tail.index_x, z
         return x - tool.beside + self.cfg.bore_r, z + tool.front
 
-    def measured(self, s, tool: Tool) -> bool:
+    def measured(self, s, tool: Tool, offset: tuple[float, float] | None = None) -> bool:
         """Whether the tool's offset is near what its shape says: one that nobody measured is not."""
         index, plane = self.place(tool, 0.0, 0.0)
-        near = max(abs(s.offset[0] - (index - self.tail.index_x)), abs(s.offset[1] - plane))
+        x, z = offset or s.offset
+        near = max(abs(x - (index - self.tail.index_x)), abs(z - plane))
         return self.cfg.offset_near <= 0.0 or near <= self.cfg.offset_near
 
     # ---- the cut
@@ -455,15 +534,24 @@ class HandWheel:
         return Move(FREE, feed, feed * s.rpm / 60.0, feed)
 
     # ---- one cycle
+    @property
+    def still(self) -> bool:
+        return self._still >= STILL_S
+
     def step(self, dt: float, now: float, s) -> None:
         c = self.cfg
         self._loaded = self._loaded + dt if s.load > c.load_limit else max(0.0, self._loaded - 0.2 * dt)
         moved = self._at is not None and any(abs(a - b) > 0.1 * UNIT for a, b in zip(self._at, s.at))
-        self._still, self._at = 0.0 if moved else self._still + dt, tuple(s.at)
+        before, self._at = self._at, tuple(s.at)
+        self._still = 0.0 if moved else self._still + dt
         tool = self.library.get(s.tool)
         idle = OFF if not s.on else NOT_READY if not s.ready else FREE
         if idle == FREE and s.safe:
             idle = BAR if self.bar is None else TOOL if tool is None or not s.offset_ok or not self.measured(s, tool) else FREE
+        if moved and not (idle == FREE and s.safe and self._target is not None and not self._lost):
+            self._follow(s, tool, before)
+            if idle == FREE and s.safe and self.bar is None:
+                idle = BAR
         if idle != FREE or s.tool != self._tool:
             self._target, self._pending, self._tool = None, 0.0, s.tool
             if idle != FREE:
@@ -482,6 +570,7 @@ class HandWheel:
                 self._target, self._behind, self._lost, self._pending = list(s.at), 0.0, False, 0.0
                 if s.safe:
                     self.bar.touch(tool, s.at[0] - s.offset[0], s.at[1] - s.offset[1], cut=True)  # where the tool stands is no bar
+                    self.changed = True
             elif self._target is None or self._lost:
                 self._pending, self.feed = 0.0, 0.0
                 self._tell(now, FREE, 0.0)
@@ -536,7 +625,7 @@ class HandWheel:
             if move.feed:
                 self.feed = move.feed
             if s.safe and tool is not None:
-                self.bar.touch(tool, new[0] - s.offset[0], new[1] - s.offset[1], cut=True)
+                self.changed |= sum(self.bar.touch(tool, new[0] - s.offset[0], new[1] - s.offset[1], cut=True)) > 0.0
         if move.state != FREE:
             self._pending = 0.0
             self._tell(now, move.state, move.limit, True)
@@ -563,6 +652,29 @@ class HandWheel:
         elif self.state > TOOL and now - self._told < (1.5 if self.state != FEED else 0.5):
             return
         self.state, self.limit = state, limit
+
+
+class BarFile:
+    """The bar on disk, beside LinuxCNC's own file of parameters. It is written only while the slides stand and removed as soon as the
+    bar changes: after a crash in the middle of a cut there is none, rather than one that is too thick."""
+
+    def __init__(self, path: str):
+        self.path, self.there = path, os.path.exists(path)
+
+    def update(self, wheel: HandWheel, still: bool) -> None:
+        bar = wheel.bar or wheel.kept
+        try:
+            if wheel.changed and self.there:
+                os.unlink(self.path)
+                self.there = False
+            wheel.changed = False
+            if still and bar is not None and not self.there:
+                bar.save(self.path, wheel.material_no)
+                self.there = True
+        except OSError as e:
+            if self.path:
+                print(f"wheel: the bar is not kept for the next start: {e}", file=sys.stderr)
+            self.path, self.there = "", True
 
 
 def main() -> int:
@@ -596,15 +708,19 @@ def main() -> int:
 
     stat = command = None
     last, rest, counts, pressed, was_shut = time.monotonic(), 0.0, h["counts"], [False, False], False
-    kept: Bar | None = None
     told_at, enabled = float("-inf"), False
+    folder = os.path.dirname(os.path.abspath(os.environ["INI_FILE_NAME"]))
+    disk = BarFile(os.path.join(folder, os.path.dirname(find("RS274NGC", "PARAMETER_FILE") or ""), "hand_wheel_bar.json"))
+    if (found := Bar.load(disk.path, wheel.tail.jaw_z, cfg)) is not None:
+        wheel.kept, wheel.material_no = found
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
         while True:
             time.sleep(0.004)
             now = time.monotonic()
             dt, last = min(now - last, 0.05), now
             powered = manual = homed = quiet = offset_ok = False
-            tool, offset, busy = 0, (0.0, 0.0), False
+            tool, offset, table, busy = 0, (0.0, 0.0), (0.0, 0.0), False
             try:
                 stat = stat or linuxcnc.stat()
                 stat.poll()
@@ -616,24 +732,22 @@ def main() -> int:
                 busy = stat.task_mode == linuxcnc.MODE_AUTO and not quiet or stat.queue > 0 and not stat.inpos
                 tool, row = stat.tool_in_spindle, stat.tool_table[0]
                 offset = (stat.tool_offset[0], stat.tool_offset[2])
-                offset_ok = abs(offset[0] - row.xoffset) < 1e-4 and abs(offset[1] - row.zoffset) < 1e-4
+                table = (row.xoffset, row.zoffset)
+                offset_ok = abs(offset[0] - table[0]) < 1e-4 and abs(offset[1] - table[1]) < 1e-4
             except linuxcnc.error:  # LinuxCNC is still starting
                 stat = None
 
             # the bar: entered, the same as before, or perhaps another one because the lid was open
             shut = h["lid-shut"]
-            if was_shut and not shut and wheel.bar is not None:
-                kept = wheel.bar
-                wheel.forget_bar()
+            if was_shut and not shut:
+                wheel.doubt_bar()
             was_shut = shut
             asked = [h["bar-new"], h["bar-same"]]
             if asked[0] and not pressed[0]:
-                kept = None
                 wheel.new_bar(h["bar-diameter"], h["bar-length"], h["bar-material"])
-            elif asked[1] and not pressed[1] and kept is not None:
-                wheel.bar, kept = kept, None
+            elif asked[1] and not pressed[1]:
+                wheel.same_bar()
             pressed = asked
-            h["bar-known"], h["bar-lost"] = wheel.bar is not None, kept is not None
 
             # the wheel, in whole clicks
             new = h["counts"]
@@ -646,8 +760,10 @@ def main() -> int:
             before = tuple(wheel.issued)
             wheel.step(dt, now, SimpleNamespace(
                 on=on, safe=h["safe"], ready=ready, axis=axis if enabled else None, clicks=clicks, click=h["step"], at=(h["x"], h["z"]),
-                rpm=60.0 * h["rps"], load=h["load"], tool=tool, offset=offset, offset_ok=offset_ok, tail=h["tail"], quill=h["quill"],
-                centred=h["centred"]))
+                rpm=60.0 * h["rps"], load=h["load"], tool=tool, offset=offset, offset_ok=offset_ok, table=table, homed=homed,
+                tail=h["tail"], quill=h["quill"], centred=h["centred"]))
+            h["bar-known"], h["bar-lost"] = wheel.bar is not None, wheel.kept is not None
+            disk.update(wheel, wheel.still)
             # LinuxCNC takes counts only while enabled; it is enabled one cycle before the first and stays so after the last
             enabled = on and ready
             h["x-enable"] = h["z-enable"] = enabled
