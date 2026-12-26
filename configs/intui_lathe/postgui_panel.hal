@@ -34,7 +34,7 @@ net wheel-panel-bar-new       pyvcp.wheel-bar-new       => wheel.bar-new
 net wheel-panel-bar-same      pyvcp.wheel-bar-same      => wheel.bar-same
 net wheel-panel-known         wheel.bar-known          => pyvcp.wheel-bar-known
 net wheel-panel-state         wheel.state              => pyvcp.wheel-state
-loadrt conv_float_s32 names=wheel_count
+loadrt conv_real_sint names=wheel_count
 addf wheel_count servo-thread
 net wheel-panel-turns         pyvcp.wheel              => wheel_count.in
 net wheel-panel-counts        wheel_count.out          => wheel.counts

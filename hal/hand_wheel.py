@@ -42,8 +42,10 @@ from tailstock import Tailstock  # noqa: E402
  LOAD, FEED, CENTRE, TOO_HEAVY) = range(19)
 
 CELL = 0.1  # length of one cell of the bar's shape
+SHANK_R = 12.0  # of a cylinder that holds an outside tool; its axis runs this far inside the circle of the tips
 SKIN = 0.005  # mm that a tool may take off on its way back over a surface that it has turned
 UNIT = 0.0001  # mm per count handed to LinuxCNC
+DEEP_STATION = 1  # IntuiLATHE turret.yaml slot.deep
 STILL_S = 0.2  # the slides stand once their place has not changed for this long
 LAG = 5.0  # mm that LinuxCNC may be behind; at 40 mm/s and 500 mm/s^2 it is 1.6 (v^2 / 2a)
 
@@ -96,6 +98,7 @@ class WheelConfig:
     torque_share: float  # of what the motor holds for ever
     stress_share: float  # of the bar's yield strength
     bend: float  # mm
+    offset_near: float  # mm that a tool's offset may differ from where its shape puts the tip; 0: not checked
     slender: float  # length over diameter without a centre
     load_limit: float  # percent, measured
     load_s: float
@@ -141,6 +144,8 @@ class Tool:
     d: float = 0.0
     depth: float = 1e3  # how far it goes into the bar
     inside: bool = False
+    front: float | None = None  # tip in front of the tool plane, for tools in a bore of the turret
+    beside: float = 0.0  # tip beside the axis of that bore
 
     @property
     def drills(self) -> bool:
@@ -149,6 +154,7 @@ class Tool:
     @classmethod
     def read(cls, number: int, q: dict) -> "Tool":
         t = cls(number, q["kind"], q["station"], q["name"])
+        t.front, t.beside = q.get("front"), q.get("f", 0.0)
         slope = lambda deg: math.tan(math.radians(deg))  # noqa: E731
         if t.kind == "turning":
             back, trail = q["back"], 180.0 - q["kapr"] - q["epsr"]
@@ -197,13 +203,17 @@ def tools(path: str) -> dict[int, Tool]:
 
 
 def beside(path: str) -> dict[int, list[tuple[float, float, float]]]:
-    """What can stand in each bored station: (front, back, radius) from the tool plane, for every tool that belongs there."""
+    """What can stand in each station: (front, back, radius) from the tool plane, for every tool that belongs there. Outside tools count
+    as a cylinder about their shank, flush with the turret's lugs, as wide as shank and wedge (12 mm each, IntuiLATHE turret.yaml)."""
     with open(path, encoding="utf-8") as fh:
         rows = json.load(fh)["tools"].values()
     out: dict[int, list[tuple[float, float, float]]] = {}
     for q in rows:
         for a, b, r in q.get("body", ()):
             out.setdefault(q["station"], []).append((a - q["front"], b - q["front"], r))
+        if "body" not in q:
+            ahead = q["back"] if q.get("kapr", 90) < 90 else q.get("edge_x", 0.0)
+            out.setdefault(q["station"], []).append((-ahead, 16.0, SHANK_R))
     return out
 
 
@@ -320,19 +330,41 @@ class HandWheel:
         to_chuck = min(room(chuck, *p, c.clear_x) for p in parts)
         to_tail = min(room(b, *p, c.clear_x) for p in parts for b in tailstock)
         to_tail = min(to_tail, t.room(x, z, s.tail, s.quill) - c.clear_z)
-        # the bored stations beside the one at work
+        # the turret itself: its place follows from the tip and the tool's shape. Its disc passes over the bar behind the tool.
+        index, plane = self.place(tool, tx, tz)
+        to_tail = min(to_tail, t.room(index - t.index_x, plane, s.tail, s.quill) - c.clear_z)
+        over = 1e3
+        reach = t.disc_d / 2.0 if tool.station == DEEP_STATION else t.lug_reach  # the blade's place has no lugs
+        for a, b, high in ((t.disc_front, t.disc_back, t.disc_d / 2.0), (t.disc_front, t.lug_back, reach), (t.slide_front, t.slide_back, t.slide_reach)):
+            to_chuck = min(to_chuck, max(plane + a - t.jaw_z - c.clear_z, index - high - jaw - c.clear_x))
+            under = self.bar.cells(plane + a - c.clear_z, plane + b + c.clear_z)
+            if under:
+                over = min(over, index - high - c.clear_x - max(self.bar.outer[under.start:under.stop]))
+        # the tools beside the one at work
         beside = 1e3
         bar = (self.bar.jaw_z, self.bar.front, self.bar.r)
         for station, bodies in self.neighbours.items():
             turn = 2.0 * math.pi * (station - tool.station) / self.stations
             if station == tool.station:
                 continue
-            index = x + t.index_x
-            away = math.hypot(index - c.bore_r * math.cos(turn), c.bore_r * math.sin(turn))
+            circle = c.bore_r if station % 2 == 0 else t.index_x - SHANK_R  # bores in the even stations, outside tools in the odd ones
+            away = math.hypot(index - circle * math.cos(turn), circle * math.sin(turn))
             for a, b, r in bodies:
                 for body in (chuck, bar, *tailstock):
-                    beside = min(beside, room(body, z + a, z + b, away - r, away + r, c.clear_x))
-        return (LIMIT, limit), (CHUCK, to_chuck), (TAILSTOCK, to_tail), (NEIGHBOUR, beside)
+                    beside = min(beside, room(body, plane + a, plane + b, away - r, away + r, c.clear_x))
+        return (LIMIT, limit), (CHUCK, to_chuck), (TAILSTOCK, to_tail), (HOLDER, over), (NEIGHBOUR, beside)
+
+    def place(self, tool: Tool, x: float, z: float) -> tuple[float, float]:
+        """Index axis of the turret over the spindle axis, and its tool plane in Z, with the tool's tip at x, z."""
+        if tool.front is None:
+            return x + self.tail.index_x, z
+        return x - tool.beside + self.cfg.bore_r, z + tool.front
+
+    def measured(self, s, tool: Tool) -> bool:
+        """Whether the tool's offset is near what its shape says: one that nobody measured is not."""
+        index, plane = self.place(tool, 0.0, 0.0)
+        near = max(abs(s.offset[0] - (index - self.tail.index_x)), abs(s.offset[1] - plane))
+        return self.cfg.offset_near <= 0.0 or near <= self.cfg.offset_near
 
     # ---- the cut
     def _force(self, width: float, feed: float) -> float:
@@ -428,7 +460,7 @@ class HandWheel:
         tool = self.library.get(s.tool)
         idle = OFF if not s.on else NOT_READY if not s.ready else FREE
         if idle == FREE and s.safe:
-            idle = BAR if self.bar is None else TOOL if tool is None or not s.offset_ok else FREE
+            idle = BAR if self.bar is None else TOOL if tool is None or not s.offset_ok or not self.measured(s, tool) else FREE
         if idle != FREE or s.tool != self._tool:
             self._target, self._pending, self._tool = None, 0.0, s.tool
             if idle != FREE:
@@ -483,7 +515,7 @@ class HandWheel:
                 (a, b), move = self.limits[axis], Move(speed=c.fast)
                 if not a <= new[axis] <= b and abs(new[axis]) > abs(self._target[axis]):
                     move = Move(LIMIT)
-            if move.state in (LIMIT, CHUCK, TAILSTOCK, NEIGHBOUR) and units > 10:
+            if move.state in (LIMIT, CHUCK, TAILSTOCK, HOLDER, NEIGHBOUR) and units > 10:
                 units //= 2  # right up to it
                 continue
             if move.state != FREE:

@@ -83,7 +83,7 @@ class Lathe:
 def test_both_configurations_have_the_same_values():
     # the real lathe and its simulator; only the wheel's counts differ (four edges per click of a two channel wheel)
     for section in ("WHEEL", "TAILSTOCK"):
-        a, b = ({k: v for (s, k), v in inc.items() if s == section and k != "COUNTS_PER_CLICK"} for inc in (INC, REAL))
+        a, b = ({k: v for (s, k), v in inc.items() if s == section and k not in ("COUNTS_PER_CLICK", "OFFSET_NEAR")} for inc in (INC, REAL))
         assert a == b and a
     assert float(REAL["WHEEL", "COUNTS_PER_CLICK"]) == 4 * float(INC["WHEEL", "COUNTS_PER_CLICK"])
     for key in ("RATED_NM", "BASE_RPM"):
@@ -152,6 +152,26 @@ def test_the_long_drill_beside_the_parting_blade_keeps_off_the_bar():
     lathe.turn(0, -30.0, click=0.1)
     away = math.hypot(lathe.x + 90.0 - 58.0 * math.cos(math.pi / 4), 58.0 * math.sin(math.pi / 4))
     assert lathe.x > 50.0 or away - 14.0 >= 50.0 + CFG.clear_x - 1e-6
+
+
+def test_the_turret_keeps_off_the_bar_beside_a_deep_cut():
+    # Closed form (IntuiLATHE turret.yaml): the lugs reach 80 mm from the index axis, the tip 90, so they pass 10 mm above the tip;
+    # at the blade's station there are none, and the disc (d 146) passes 17 mm above it. The lugs start 8 mm behind the tip.
+    for tool, over in ((1, 10.0), (3, 17.0)):
+        lathe = Lathe(tool=tool, diameter=60.0, length=60.0, at=(33.0, -80.0), rpm=0.0)
+        lathe.w.bar.outer[:250] = [2.0] * 250  # turned thin by the jaws, where the tool stands
+        seen = lathe.turn(0, -30.0, click=0.1)
+        assert hw.HOLDER in seen and lathe.x == pytest.approx(30.0 + CFG.clear_x - over, abs=0.01)
+        lathe.turn(0, 5.0, click=0.1)
+        assert lathe.x == pytest.approx(35.5 - over, abs=0.01)
+
+
+def test_a_tool_that_nobody_measured_is_refused_on_the_real_lathe():
+    # Closed form: T6 stands in a bore 58 mm from the index axis, 32 less than the tip of T1, and 87 - 8 mm in front of the disc
+    for offset, ok in (((0.0, 0.0), False), ((-32.0, 79.0), True), ((-30.0, 82.0), True), ((-32.0, 60.0), False)):
+        lathe = Lathe(tool=6, at=(20.0, 100.0), offset=offset)
+        lathe.w.cfg = hw.WheelConfig.from_ini(lambda s, k: REAL.get((s, k)))
+        assert (hw.TOOL not in lathe.turn(1, 1.0)) == ok
 
 
 def test_the_tailstock_is_never_reached():
