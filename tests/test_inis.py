@@ -23,7 +23,7 @@ KEYS = [
 ]
 
 # Values of the IntuiCAM MachineProfile sim inis (IntuiCAM sim/linuxcnc/<id>.ini,  
-# `generate_sim_ini` output, IntuiCAM @ 37b5583), the limits/feeds/spindle every profile must keep.
+# `generate_sim_ini` output, IntuiCAM @ bb18d42), the limits/feeds/spindle every profile must keep.
 # (AXIS_X min,max / AXIS_Z min,max / max vel / max accel / traj vel / rpm)
 INTUICAM_PROFILE = {
     "bench-linuxcnc": (-5.0, 100.0, -300.0, 30.0, 50.0, 500.0, 50.0, 2500.0),
