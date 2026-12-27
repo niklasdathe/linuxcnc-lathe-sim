@@ -7489,8 +7489,8 @@
    "group": "carriage_z",
    "part": "cable_shelf",
    "color": "#d08a3c",
-   "volume": 45342.4,
-   "solids": 6
+   "volume": 75317.3,
+   "solids": 7
   },
   {
    "group": "carriage_z",
@@ -7517,7 +7517,7 @@
    "group": "carriage_z",
    "part": "x_motor",
    "color": "#222222",
-   "volume": 523745.9,
+   "volume": 524522.7,
    "solids": 6
   },
   {
@@ -7636,7 +7636,7 @@
    "group": "lid",
    "part": "lid",
    "color": "#68825b",
-   "volume": 772040.9,
+   "volume": 771817.0,
    "solids": 10
   },
   {
@@ -7692,71 +7692,71 @@
    "group": "static",
    "part": "bed",
    "color": "#6b7785",
-   "volume": 5312311.8,
+   "volume": 5297704.1,
    "solids": 18
   },
   {
    "group": "static",
    "part": "cable_chain",
    "color": "#c98b2e",
-   "volume": 17324.8,
+   "volume": 16418.5,
    "solids": 2
   },
   {
    "group": "static",
    "part": "chip_drawer",
    "color": "#a7afb6",
-   "volume": 703819.8,
+   "volume": 703669.8,
    "solids": 2
   },
   {
    "group": "static",
    "part": "chutes",
    "color": "#a7afb6",
-   "volume": 87849.4,
+   "volume": 87126.4,
    "solids": 7
   },
   {
    "group": "static",
    "part": "covers",
    "color": "#68825b",
-   "volume": 830238.8,
+   "volume": 889714.8,
    "solids": 13
   },
   {
    "group": "static",
    "part": "display",
    "color": "#68825b",
-   "volume": 4217774.5,
+   "volume": 945916.5,
    "solids": 2
   },
   {
    "group": "static",
-   "part": "display_arm",
+   "part": "display_bracket",
    "color": "#68825b",
-   "volume": 711283.9,
-   "solids": 8
+   "volume": 356510.1,
+   "solids": 58
   },
   {
    "group": "static",
    "part": "display_glass",
    "color": "#25465a",
-   "volume": 25358.2,
+   "volume": 25358.5,
    "solids": 1
   },
   {
    "group": "static",
    "part": "drive_cover",
    "color": "#68825b",
-   "volume": 429483.5,
+   "volume": 429538.8,
    "solids": 1
   },
   {
    "group": "static",
    "part": "hand_wheel",
    "color": "#d5d9dc",
-   "volume": 45975.9,
-   "solids": 4
+   "volume": 47802.2,
+   "solids": 5
   },
   {
    "group": "static",
@@ -7769,14 +7769,14 @@
    "group": "static",
    "part": "lid_lock",
    "color": "#e8b820",
-   "volume": 109614.2,
+   "volume": 109219.7,
    "solids": 4
   },
   {
    "group": "static",
    "part": "motor_box",
    "color": "#dcd9cc",
-   "volume": 759326.8,
+   "volume": 757409.7,
    "solids": 5
   },
   {
@@ -7790,14 +7790,14 @@
    "group": "static",
    "part": "seals_and_feet",
    "color": "#23272a",
-   "volume": 420909.8,
-   "solids": 17
+   "volume": 451803.5,
+   "solids": 22
   },
   {
    "group": "static",
    "part": "side_walls",
    "color": "#dcd9cc",
-   "volume": 819201.9,
+   "volume": 821579.9,
    "solids": 2
   },
   {
@@ -7811,7 +7811,7 @@
    "group": "static",
    "part": "stop_button",
    "color": "#c8202a",
-   "volume": 16344.5,
+   "volume": 16345.1,
    "solids": 1
   },
   {
@@ -7839,7 +7839,7 @@
    "group": "static",
    "part": "z_covers",
    "color": "#d08a3c",
-   "volume": 97098.9,
+   "volume": 97052.7,
    "solids": 4
   },
   {
@@ -7902,7 +7902,7 @@
    "group": "tailstock",
    "part": "tailstock_levers",
    "color": "#23272a",
-   "volume": 29585.2,
+   "volume": 29586.3,
    "solids": 2
   },
   {
@@ -7944,7 +7944,7 @@
    "group": "turret_tools",
    "part": "station_4",
    "color": "#6f7780",
-   "volume": 11518.9,
+   "volume": 11519.0,
    "solids": 2
   },
   {

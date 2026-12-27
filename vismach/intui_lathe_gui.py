@@ -36,7 +36,7 @@ from step_scene import StepPart, cylinder, finished_part  # noqa: E402
 
 MODEL_DIR = os.path.join(HERE, "models", "intui_lathe")
 STOCK_STICKOUT = 100.0  # mm, machine zero in front of the jaws: the longest part held in the chuck alone
-HINGE = (357.54, -56.26)  # x, y of the lid's hinge in the model's frame (IntuiLATHE mechanics/design/enclosure.py, turned())
+HINGE = (359.50, -55.01)  # x, y of the lid's hinge in the model's frame (IntuiLATHE mechanics/design/enclosure.py, turned())
 GRIP_LENGTH = 19.0  # mm of the bar inside the jaws, which stand 19.5 in front of the chuck body
 PINS = ("x_pos", "z_pos", "spindle_rev", "turret_angle", "turret_lift", "tailstock_shift", "quill_shift", "lid_angle")
 QUILL = ("tailstock_quill", "live_centre")  # what the quill carries out of the tailstock's head
