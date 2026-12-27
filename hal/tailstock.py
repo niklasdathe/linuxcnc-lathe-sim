@@ -84,12 +84,13 @@ class Tailstock:
 
 
 ORDER = re.compile(r"TAILSTOCK (?:BACK )?(?:TO|MUST STAND AT) (\d+(?:\.\d*)?) ON ITS SCALE")
-STOP = re.compile(r"(?:^|[\sN\d])M0*0(?!\d)", re.IGNORECASE)
+STOP = re.compile(r"(?:^|[\sN\d])M(?:0*[02]|30)(?!\d)", re.IGNORECASE)
 
 
 def orders(program: str) -> list[tuple[float, bool] | None]:
-    """What the operator is told at each M0 of a program, in order: (position, centre run in), or None
-    where it does not name the tailstock. The words are those IntuiCAM posts. Loops are not followed."""
+    """What the operator is told at each M0, M2 and M30 of a program, in order: (position, centre run in), or
+    None where it does not name the tailstock. The words are those IntuiCAM posts: a program for a machine whose
+    lid ends it asks at its end, and goes on when it is started again. Loops are not followed."""
     out: list[tuple[float, bool] | None] = []
     told = ""
     for line in program.splitlines():

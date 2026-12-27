@@ -139,8 +139,11 @@ M02
 
 def test_orders_at_the_stops():
     # Reference: none outside; the words are IntuiCAM's (`intuicam-post`), whose tests hold them.
-    assert ts.orders(PROGRAM) == [(440.0, False), None, (244.0, True), (440.0, False)]
-    assert ts.orders("(M00)\nM05\nM02\nG0 X10 M0\n") == [None]
+    assert ts.orders(PROGRAM) == [(440.0, False), None, (244.0, True), (440.0, False), None]
+    assert ts.orders("(M00)\nM05\nM03\nG0 X10 M0\nM20\nM30\n") == [None, None]
+    # a program that ends for the lid asks in messages before its end
+    asks = "M05\n(MSG, SLIDE THE TAILSTOCK TO 244. ON ITS SCALE AND CLAMP IT)\n(MSG, RUN THE TAILSTOCK CENTRE INTO THE CENTRE HOLE)\n"
+    assert ts.orders(asks + "(MSG, SHUT THE LID)\nM02\nO1 endif\nM2\n") == [(244.0, True), None]
 
 
 SIGNALS = ("tailstock.room", "tailstock.fault", "tailstock.position")
