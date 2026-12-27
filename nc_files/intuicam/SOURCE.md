@@ -33,6 +33,11 @@ intuicam plan $M/collar_shaft.step --machine modulathe-v2 \
   --tools generic-25mm --material c45 --thread M20x1.5-6g --arc-tolerance 0.01 \
   -o nc_files/intuicam/collar_shaft_modulathe_thread_arcs.ngc \
   --tool-table nc_files/intuicam/collar_shaft_modulathe_thread_arcs.tbl
+
+# at commit ddd7d60a11a64c877777f3e3ae88898a6644888e
+intuicam plan $M/collar_shaft.step --machine intui-lathe --bar-stop \
+  -o nc_files/intuicam/collar_shaft_intui_bar_stop.ngc \
+  --tool-table nc_files/intuicam/collar_shaft_intui_bar_stop.tbl
 ```
 
 | Program | Machine | Content |
@@ -40,6 +45,7 @@ intuicam plan $M/collar_shaft.step --machine modulathe-v2 \
 | `collar_shaft_bench.ngc` | bench-linuxcnc | facing, drilling, rough/finish turning and boring, groove, part-off, `G02`/`G03` arcs |
 | `threaded_sleeve_modulathe_g76.ngc` | modulathe-v2 | as above plus an internal M24x1.5-6H thread as one `G76` cycle |
 | `collar_shaft_modulathe_thread_arcs.ngc` | modulathe-v2 | as above plus an external M20x1.5-6g thread as `G33` passes, 0.01 mm arc tolerance |
+| `collar_shaft_intui_bar_stop.ngc` | intui-lathe | started twice: brings the bar stop in and ends for the lid, then turns the shaft (`tests/test_board.py`) |
 
 ## Envelope the tests assert (work zero = machine zero, `G54 X0 Z0`; X is machine radius)
 

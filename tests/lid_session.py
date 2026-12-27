@@ -212,10 +212,12 @@ def stop_at_m0(d: Desk) -> dict:
     return r
 
 
-def bar_stop(d: Desk, pushes: tuple = (0.0,)) -> dict:
-    """The bar is pulled out against the stop in the turret while the lid is open (`bar_stop_demo.ngc`), then the program is
-    started a second time. `pushes`: mm by which the pull moves the Z slide, one opening of the lid each (bench only)."""
-    with open(os.path.join(REPO, "nc_files", "intui_lathe", "bar_stop_demo.ngc"), encoding="utf-8") as fh:
+def bar_stop(d: Desk, pushes: tuple = (0.0,), program: str = "intui_lathe/bar_stop_demo.ngc", front: float = -51.0,
+             to_the_end: bool = True) -> dict:
+    """The bar is pulled out against the stop in the turret while the lid is open, then `program` is started a second time.
+    `pushes`: mm by which the pull moves the Z slide, one opening of the lid each (bench only). `front`: Z of the stop at the
+    bar. Without `to_the_end` the program is stopped once the first tool turns."""
+    with open(os.path.join(REPO, "nc_files", program), encoding="utf-8") as fh:
         text = fh.read()
     idle = lambda: d.s.interp_state == d.l.INTERP_IDLE  # noqa: E731
     where = lambda: list(d.s.actual_position[:3:2])  # noqa: E731
@@ -244,9 +246,11 @@ def bar_stop(d: Desk, pushes: tuple = (0.0,)) -> dict:
         q["stands_shut"], q["tool"] = where(), d.s.tool_in_spindle
         d.program(text)
         q["asks_again"] = bool(d.s.paused)
-        q["goes_on"] = d.wait(lambda: d.s.actual_position[2] > -50.0, 2.0)
+        q["goes_on"] = d.wait(lambda: d.s.actual_position[2] > front + 1.0, 2.0)
         q["x_backing_off"] = d.s.actual_position[0]  # along Z first, the bar still in front of the stop
         q["faced"] = q["goes_on"] and d.wait(lambda: d.s.tool_in_spindle == 1 and d.rpm() > 100, 25.0)
+        if q["faced"] and not to_the_end:
+            d.c.abort()
         q["ended"] = d.wait(idle, 15.0)
         d.look()
         q["messages"] = d.log[q.pop("messages_before"):]

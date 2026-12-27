@@ -270,6 +270,11 @@ def pulled_too_hard(d: Bench) -> dict:
     return bar_stop(d, (0.5, -0.48))
 
 
+def posted_bar_stop(d: Bench) -> dict:
+    """The same pulls with a program of IntuiCAM, up to its first cut."""
+    return bar_stop(d, (0.5, -0.48), "intuicam/collar_shaft_intui_bar_stop.ngc", 1.0, to_the_end=False)
+
+
 if __name__ == "__main__":
     scenario, out = sys.argv[1:3]
     try:
