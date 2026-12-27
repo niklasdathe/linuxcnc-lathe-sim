@@ -135,8 +135,12 @@ started twice, because on the real lathe an open lid switches the drives off, an
 A hard pull can push the slide of the real lathe, its motor has no brake. The position is read back from the drive, so the second
 start sees it: above 0.05 mm (our choice) it refuses and says how far.
 
-IntuiCAM posts its bar stop programs in this form (`nc_files/intuicam/collar_shaft_intui_bar_stop.ngc`). `runner/run_sim.py --starts 2`
-runs both starts of one.
+IntuiCAM's programs for this lathe end in the same way wherever the lid has to be opened: for the bar stop
+(`nc_files/intuicam/collar_shaft_intui_bar_stop.ngc`), a tool changed by hand and the tailstock. They write down the step they have
+reached and go on from it. `runner/run_sim.py --starts 3` runs three starts of one and moves the tailstock between them as the
+program says.
+
+![A shaft made in three starts](docs/images/issues/intuicam-lid-steps/three-starts.png)
 
 ![Z at the second start: refused after a push of 0.5 mm, goes on at 0.02 mm](docs/images/issues/bar-stop-second-start.png)
 

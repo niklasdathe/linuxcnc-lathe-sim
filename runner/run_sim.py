@@ -25,11 +25,11 @@ estimated and the JSON gains `spindle_load_peak_percent` (100 = the motor's rate
 `--stock-kc11` and `--stock-mc` give the bar's cutting force values (Kienzle), `--blades 3:2.0` the
 tools that are blades, with their width in mm; without them the machine's ini counts (steel C45).
 
-With `--starts 2` the program is started again when it has ended, as IntuiCAM's bar stop programs need (the lid is opened
+With `--starts 2` the program is started again when it has ended, as IntuiCAM's programs for the Intui lathe need (the lid is opened
 between the starts, which ends any program on the Intui lathe). Bounds, times, tools and trace go over all starts.
 
 On a machine with a tailstock (`hal/tailstock.hal`) the run puts it where the program's comments say at
-each M0, and the JSON gains `tailstock_room_mm`, the least room between it and the turret.
+each M0 and each end it is started again from, and the JSON gains `tailstock_room_mm`, the least room between it and the turret.
 """
 
 from __future__ import annotations
@@ -504,6 +504,7 @@ def run_driver(cfg_path: str) -> int:
                         starts_left -= 1
                         saw_active = False
                         c.wait_complete(2.0)
+                        operator.at_stop()
                         c.auto(linuxcnc.AUTO_RUN, 0)
                         started_t = time.monotonic()
                         continue

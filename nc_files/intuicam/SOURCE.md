@@ -34,7 +34,7 @@ intuicam plan $M/collar_shaft.step --machine modulathe-v2 \
   -o nc_files/intuicam/collar_shaft_modulathe_thread_arcs.ngc \
   --tool-table nc_files/intuicam/collar_shaft_modulathe_thread_arcs.tbl
 
-# at commit ddd7d60a11a64c877777f3e3ae88898a6644888e
+# at commit 10960f10b1634ec4205620e49b35e38af8275c59
 intuicam plan $M/collar_shaft.step --machine intui-lathe --bar-stop \
   -o nc_files/intuicam/collar_shaft_intui_bar_stop.ngc \
   --tool-table nc_files/intuicam/collar_shaft_intui_bar_stop.tbl

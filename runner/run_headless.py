@@ -38,8 +38,8 @@ def wait_for_turret(timeout: float = 10.0) -> None:
 
 
 class Operator:
-    """What the operator does at the stops (M0) of a program: puts the tailstock where its comments say, on a
-    machine that has one (`hal/tailstock.py`). The run then goes on."""
+    """What the operator does where a program stops (M0), or ends to be started again: puts the tailstock where
+    its comments say, on a machine that has one (`hal/tailstock.py`). The run then goes on."""
 
     def __init__(self, program: str):
         sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hal"))
