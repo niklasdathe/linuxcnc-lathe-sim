@@ -1,20 +1,29 @@
-;Bar stop of the Intui lathe (T9, station 5), as IntuiCAM posts it: bar D20, 49 mm out of the jaws, which stand at Z-100
-;X is a diameter (G7). At the second M0 unlock and open the lid, pull the bar out to the stop, clamp it, shut the lid
+;Bar stop of the Intui lathe (T9, station 5): bar D20, 49 mm out of the jaws, which stand at Z-100. X is a diameter (G7)
+;Started twice. 1: the stop comes in, the program ends. Open the lid, pull the bar out to the stop, clamp it, shut the lid.
+;2: the stop stands where run 1 left it, so the program faces the bar. It holds no wait while the lid is open, because on
+;the real lathe an open lid switches the drives off, and that ends a program
 G7 G18 G21 G40 G80 G90 G95 G54
-(STATION 5 MUST HOLD T9 Bar stop)
-(THE BAR MUST NOT STAND FARTHER OUT OF THE JAWS THAN 44 MM)
-(CHECK, THEN CYCLE START)
-M00
-G00 G53 X120.
-M05
-T9 M06 G43
+G43 H9
+#<pushed> = [#5422 + 51]
+o100 if [[#5400 EQ 9] AND [ABS[#5420] LT 1] AND [ABS[#<pushed>] LT 5]]
+  o110 if [ABS[#<pushed>] GT 0.05]
+    (ABORT, The stop was pushed %.2f#<pushed> mm along Z, so the bar is not in its place. Move Z 10 mm towards the tailstock and start again)
+  o110 endif
+o100 else
+  (STATION 5 MUST HOLD T9 Bar stop)
+  (THE BAR MUST NOT STAND FARTHER OUT OF THE JAWS THAN 44 MM)
+  (CHECK, THEN CYCLE START)
+  M00
+  G00 G53 X120.
+  M05
+  T9 M06 G43
+  G00 Z-46.
+  X0.
+  Z-51.
+  (MSG, Pull the bar out until it just touches the stop, clamp the chuck, take the key out, shut the lid, then start this program again)
+  M02
+o100 endif
 G00 Z-46.
-X0.
-Z-51.
-(PULL THE BAR OUT UNTIL IT JUST TOUCHES THE STOP, THEN CLAMP THE CHUCK)
-(TAKE THE CHUCK KEY OUT, SHUT THE LID, THEN CYCLE START)
-M00
-Z-46.
 G00 G53 X120.
 T1 M06 G43
 G96 D3500 S180 M03

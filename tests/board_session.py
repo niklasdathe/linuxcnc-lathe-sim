@@ -18,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path[:0] = [HERE, os.path.join(REPO, "runner"), os.path.join(REPO, "hal")]
 
-from lid_session import Desk  # noqa: E402
+from lid_session import Desk, bar_stop  # noqa: E402
 
 FOLDER = os.path.join(REPO, "configs", "intui_lathe_7c81")
 
@@ -263,6 +263,11 @@ def crash(d: Bench) -> dict:
     d.pause(0.5)
     r["on_without_battery"] = d.switch_on(12.0)
     return r
+
+
+def pulled_too_hard(d: Bench) -> dict:
+    """The bar stop: the first pull moves the Z slide by 0.5 mm, then somebody brings it back to 0.02 mm."""
+    return bar_stop(d, (0.5, -0.48))
 
 
 if __name__ == "__main__":

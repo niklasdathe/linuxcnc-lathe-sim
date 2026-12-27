@@ -125,9 +125,17 @@ Each machine provides 4 composable `.ini` targets built with LinuxCNC `#INCLUDE`
 
 #### Bar stop
 
-`T9` in station 5 is a stop to pull the bar out against (IntuiLATHE #199, a design). `nc_files/intui_lathe/bar_stop_demo.ngc` brings it
-to the bar's front and waits at an `M0`: unlock and open the lid, pull the bar, shut the lid, cycle start. The slides stay where
-they are, because the simulated slide cannot be pushed. The real one can, by a hard pull: its motor has no brake.
+`T9` in station 5 is a stop to pull the bar out against (IntuiLATHE #199, a design). `nc_files/intui_lathe/bar_stop_demo.ngc` is
+started twice, because on the real lathe an open lid switches the drives off, and that ends a program:
+
+1. The first start brings the stop to the bar's front and ends. Unlock and open the lid, pull the bar, clamp it, shut the lid,
+   switch on again if the lathe is off.
+2. The second start finds the stop at the bar, backs it off and turns.
+
+A hard pull can push the slide of the real lathe, its motor has no brake. The position is read back from the drive, so the second
+start sees it: above 0.05 mm (our choice) it refuses and says how far.
+
+![Z at the second start: refused after a push of 0.5 mm, goes on at 0.02 mm](docs/images/issues/bar-stop-second-start.png)
 
 #### Spindle load
 

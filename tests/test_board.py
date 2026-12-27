@@ -284,6 +284,20 @@ def test_threads_keep_their_pitch_and_start(lcnc):
     assert abs((phase[1] - phase[0] + 0.5) % 1.0 - 0.5) < 0.01
 
 
+def test_bar_stop_goes_on_after_the_lid_and_refuses_a_pushed_slide(lcnc):
+    # Reference: the program (nc_files/intui_lathe/bar_stop_demo.ngc): stop at Z -51, 0.05 mm allowed (our choice); the pushes are
+    # given by hand. LinuxCNC docs, O codes, #5400, #5420 and (abort,...). An open lid ends every program here.
+    r = run(lcnc, "pulled_too_hard")
+    assert r["ready"] and r["asks_first"] and r["first_run_ended"]
+    hard, good = r["tries"]
+    for q in (hard, good):
+        assert q["opened"] and not q["on_open"] and q["on_again"] and q["tool"] == 9 and not q["asks_again"] and q["ended"]
+    assert hard["stands_shut"][1] == pytest.approx(-51.0 + 0.5, abs=2e-3)
+    assert not hard["goes_on"] and any("pushed 0.5" in m for m in hard["messages"]), hard["messages"]
+    assert good["stands_shut"][1] == pytest.approx(-51.0 + 0.02, abs=2e-3)
+    assert good["goes_on"] and good["faced"] and not any("pushed" in m for m in good["messages"])
+
+
 def test_stop_button(lcnc):
     # Reference: IEC 60204-1 9.2.2, stop category 0: the power goes at once and stays off (from memory, unverified). A contactor's
     # own time is not in the model.
