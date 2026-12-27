@@ -39,14 +39,10 @@ def vismach_py():
 
 def read_back(tmp_path_factory, *args):
     path = vismach_py()
-    if not path or not os.path.isfile(path):
+    if not path:
         pytest.skip("no vismach.py: set LINUXCNC_DIR or VISMACH_PY")
-    if not os.environ.get("DISPLAY"):
-        pytest.skip("no X display: set DISPLAY (Xvfb)")
-    try:
-        import OpenGL.GL  # noqa: F401
-    except ImportError:
-        pytest.skip("PyOpenGL is not installed")
+    assert os.path.isfile(path), path
+    assert os.environ.get("DISPLAY"), "no X display: set DISPLAY (Xvfb)"
     out = tmp_path_factory.mktemp("vismach") / "poses.json"
     subprocess.run(
         [sys.executable, os.path.join(REPO, "runner", "vismach_poses.py"), "--vismach", path,

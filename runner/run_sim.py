@@ -521,8 +521,8 @@ def run_driver(cfg_path: str) -> int:
 
     try:
         s.poll()
-    except linuxcnc.error:
-        pass
+    except linuxcnc.error as exc:
+        errors.append(f"no status at the end: {exc}")
     drain_errors(e, errors, linuxcnc, messages)
     bounds = (
         (x_min, x_max, z_min, z_max)

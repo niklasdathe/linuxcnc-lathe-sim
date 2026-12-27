@@ -188,10 +188,7 @@ def driver(cfg_path: str) -> int:
         series["z"].append(z)
         series["vel"].append(float(s.current_vel) * unit)
         for n in sig_names:
-            try:
-                series["sig"][n].append(float(hal.get_value(n)))
-            except Exception:  # noqa: BLE001
-                series["sig"][n].append(None)
+            series["sig"][n].append(float(hal.get_value(n)))
         tl = int(s.tool_in_spindle)
         if tl > 0 and (not tools_seen or tools_seen[-1] != tl):
             tools_seen.append(tl)
@@ -280,8 +277,8 @@ def driver(cfg_path: str) -> int:
     try:
         c.state(linuxcnc.STATE_OFF)
         c.wait_complete(2.0)
-    except Exception:  # noqa: BLE001
-        pass
+    except linuxcnc.error as exc:
+        errors.append(f"switching off: {exc}")
     drain()
     _write(cfg["result"], not errors, errors, messages, series, final, tools_seen, g54_applied, pauses)
     return 0
