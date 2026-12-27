@@ -13,8 +13,13 @@ Reference: O. Kienzle, VDI-Z 94 (1952).
 The motor then does what a servo drive does: up to its rated torque it holds the speed for ever,
 above it an overload counter runs until the drive trips, above its peak torque the speed drops.
 
-Not estimated (load 0): threads (G33, G76), drills, and tools without orientation Q1 to Q4 in the
-tool table. Coordinates are those of the program: X 0 is the spindle axis, Z 0 the front face.
+The tip is a sharp corner, and both edges lie as the tool table gives them: I the edge that leads along
+Z and J the one that trails, counted from Z+ (LinuxCNC's "Lathe User Information"). A 93 degree tool
+with a 55 degree insert has I 87 and J 32, a blade I 90 and J 0.
+
+Not estimated (load 0): threads (G33, G76), drills, and tools without orientation Q1 to Q4 or
+without the angles I and J. A drill (Q0) with its diameter D leaves its hole. Coordinates are
+those of the program: X 0 is the spindle axis, Z 0 the front face.
 `SpindleLoad` holds the model without LinuxCNC.
 """
 
@@ -30,6 +35,8 @@ JOG, RAPID, FEED, ARC = 0, 1, 2, 3  # motion.motion-type; 0 also stands for no m
 CELL = 0.1  # mm, length of one cell of the stock profile
 MIN_CHIP = 0.01  # mm; Kienzle's law is not used below this thickness
 STEEL = 7.85e-6  # kg/mm^3
+DRILL_POINT = 118.0  # degrees, DIN 1897 drill
+ON_AXIS = 0.05  # mm, radius up to which a drill stands on the spindle axis
 
 
 @dataclass
@@ -60,6 +67,43 @@ class DriveConfig:
         return self.rated_nm * min(1.0, self.base_rpm / max(abs(rpm), 1.0))
 
 
+@dataclass(frozen=True)
+class Tool:
+    """The tool in the cut, as the tool table and the list of blades give it."""
+
+    q: int  # orientation of the tip
+    front: float  # I, degrees from Z+: the edge that leads along Z
+    back: float  # J, degrees from Z+: the edge that trails along Z
+    edge_mm: float  # longest edge in the cut; for a blade its width
+    drill_mm: float = 0.0  # diameter of a drill (Q0)
+
+    @property
+    def cuts(self) -> bool:
+        return self.q in (1, 2, 3, 4) and self.front != self.back
+
+    @property
+    def slope(self) -> float:
+        """Rise of the trailing edge along X for each mm behind the tip."""
+        return abs(math.tan(math.radians(self.back)))
+
+    @property
+    def reach(self) -> float:
+        """Length of the trailing edge along Z."""
+        return self.edge_mm * abs(math.cos(math.radians(self.back)))
+
+    @property
+    def lag(self) -> float:
+        """How far the leading edge falls back along Z for each mm above the tip; 0 when it leans forwards."""
+        away = -1.0 if self.q in (1, 4) else 1.0
+        angle = math.radians(self.front)
+        return max(0.0, round(away * math.cos(angle) / max(abs(math.sin(angle)), 1e-9), 9))
+
+    @property
+    def height(self) -> float:
+        """Length of the leading edge along X."""
+        return self.edge_mm * abs(math.sin(math.radians(self.front)))
+
+
 class SpindleLoad:
     def __init__(self, cfg: DriveConfig):
         self.cfg = cfg
@@ -72,13 +116,15 @@ class SpindleLoad:
         self.overload = 0.0  # 1 = the drive trips
         self.tripped = self.stalled = False
         self._at: tuple[float, float] | None = None
+        self._in_thread = False
+        self._before: dict[int, float] = {}  # radius of the cells under the edge when the tip came to them
 
     def new_stock(self, diameter: float, length: float, front: float) -> None:
         n = max(0, round(length / CELL)) if diameter > 0.0 else 0
         self.outer, self.inner, self.front = [diameter / 2.0] * n, [0.0] * n, front
         r = diameter / 2.0
         self.inertia = self.cfg.inertia + (0.5 * STEEL * math.pi * r**4 * length * 1e-6 if n else 0.0)
-        self._at = None
+        self._at, self._before, self._in_thread = None, {}, False
 
     def reset_drive(self) -> None:
         self.tripped = self.stalled = False
@@ -92,48 +138,85 @@ class SpindleLoad:
         hi = math.floor((self.front - z0) / CELL - 0.5 + 1e-9)
         return range(max(0, lo), min(n, hi + 1))
 
-    def _pass(self, r: float, z: float, vx: float, vz: float, q: int, width: float) -> tuple[float, float]:
+    def _middle(self, k: int) -> float:
+        return self.front - (k + 0.5) * CELL
+
+    def _drill(self, z: float, radius: float) -> None:
+        """Takes the hole of a drill with its point at z out of the bar."""
+        for k in self._cells(z, self.front):
+            hole = min(radius, (self._middle(k) - z) * math.tan(math.radians(DRILL_POINT / 2.0)))
+            self.inner[k] = min(self.outer[k], max(self.inner[k], hole))
+
+    def _pass(self, r: float, z: float, vx: float, vz: float, tool: Tool) -> tuple[float, float]:
         """Chip section per second (mm^2/s) and its mean radius with the tip at (z, r); removes the material."""
-        inside, left = q in (3, 4), q in (1, 4)
-        cells = self._cells(z - width, z) if left else self._cells(z, z + width)
+        inside, left = tool.q in (3, 4), tool.q in (1, 4)
+        metal, other = (self.inner, self.outer) if inside else (self.outer, self.inner)
+        away = -1.0 if left else 1.0  # along Z, away from the feed
+        out = -1.0 if inside else 1.0  # along X, into the material
+        cells = self._cells(z - tool.reach, z) if left else self._cells(z, z + tool.reach)
+        behind = {k: abs(self._middle(k) - z) for k in cells}
+        edge = {k: r + out * tool.slope * s for k, s in behind.items()}
+        if vz * away < 0.0:  # the tip itself has just passed the middle of a cell that is new under the edge
+            edge.update({k: r for k, s in behind.items() if s <= CELL and k not in self._before})
         rate = moment = 0.0
-        # feeding along Z: the material above (outside) or below (inside) the tip, one cell ahead
-        if (vz > 0.0) if left else (vz < 0.0):
-            for k in self._cells(z, z + CELL) if left else self._cells(z - CELL, z):
-                a, b = (self.inner[k], min(r, self.outer[k])) if inside else (max(r, self.inner[k]), self.outer[k])
-                w = min(b - a, width)  # a blade fed along Z (face grooving) cuts over its own width
-                if w > 1e-6:
-                    rate = w * abs(vz)
-                    moment = rate * (b - w / 2.0 if inside else a + w / 2.0)
-                break
-        # feeding along X: the length of material under the edge
-        if (vx > 0.0) if inside else (vx < 0.0):
+        # The first moves after a thread take the tool out of its groove, which the profile does not show.
+        if self._in_thread:
+            self._in_thread = any(out * (metal[k] - e) > 1e-6 for k, e in edge.items())
+            return 0.0, 0.0
+
+        # The edge that leads along Z: at a height h over the tip it runs h * lag behind it, so it is still in what
+        # stood in a cell when the tip came to it (`_before`).
+        forward = -away * vz + out * vx * tool.lag
+        if forward > 1e-9:
+            near = self._cells(z, z + 2.0 * CELL)[::-1] if left else self._cells(z - 2.0 * CELL, z)
+            ahead = next((k for k in near if k not in behind), None)
+            offsets = behind if tool.lag > 0.0 else {}
+            if ahead is not None:
+                offsets = {**offsets, ahead: -abs(self._middle(ahead) - z)}
+            for k, s in offsets.items():
+                low, high = 0.0, tool.height
+                if tool.lag > 0.0:
+                    low, high = max(low, (s - CELL / 2.0) / tool.lag), min(high, (s + CELL / 2.0) / tool.lag)
+                low = max(low, out * (other[k] - r))
+                high = min(high, out * (self._before.get(k, metal[k]) - r))
+                if high - low > 1e-6:
+                    rate += (high - low) * forward
+                    moment += (high - low) * forward * (r + out * (low + high) / 2.0)
+
+        # The edge that trails along Z goes into the material: its speed along X, less what its slope gives way.
+        into = -out * vx + away * vz * tool.slope
+        if into > 1e-9:
+            cut = [e for k, e in edge.items() if out * (metal[k] - e) > 1e-6 and out * (other[k] - e) < 0.0]
+            rate += len(cut) * CELL * into
+            moment += sum(cut) * CELL * into
+
+        before = {}
+        for k, e in edge.items():
+            old = metal[k]
+            plunged = forward <= 1e-9 and out * (old - e) > 1e-6  # the tip itself took what stood here
+            before[k] = old if plunged or k not in self._before else self._before[k]
             if inside:
-                n = sum(self.inner[k] < r - 1e-6 and self.outer[k] > r for k in cells)
+                self.inner[k] = min(self.outer[k], max(old, e))
             else:
-                n = sum(self.outer[k] > r + 1e-6 and self.inner[k] < r for k in cells)
-            rate += n * CELL * abs(vx)
-            moment += n * CELL * abs(vx) * r
-        for k in cells:
-            if inside:
-                self.inner[k] = min(self.outer[k], max(self.inner[k], r))
-            else:
-                self.outer[k] = min(self.outer[k], max(r, self.inner[k]))
+                self.outer[k] = min(old, max(e, self.inner[k]))
+        self._before = before
         return rate, (moment / rate if rate else 0.0)
 
-    def step(self, dt: float, x: float, z: float, vx: float, vz: float, rpm: float, motion: int, q: int,
-             width: float | None = None, threading: bool = False) -> None:
+    def step(self, dt: float, x: float, z: float, vx: float, vz: float, rpm: float, motion: int, tool: Tool,
+             threading: bool = False) -> None:
         """One cycle. x radius and z in mm, vx and vz in mm/s, rpm without the slip."""
         c, turning = self.cfg, max(abs(rpm) - self.slip, 0.0)
         torque = 0.0
         last, self._at = self._at, (x, z)
-        if self.outer and last and not threading and q in (1, 2, 3, 4) and motion in (JOG, RAPID, FEED, ARC):
+        self._in_thread |= threading
+        if tool.drill_mm > 0.0 and abs(x) < ON_AXIS:
+            self._drill(z, tool.drill_mm / 2.0)
+        if self.outer and last and not threading and tool.cuts and motion in (JOG, RAPID, FEED, ARC):
             dx, dz = x - last[0], z - last[1]
             n = max(1, math.ceil(math.hypot(dx, dz) / CELL))
             rate = moment = 0.0
             for i in range(1, n + 1):
-                a, r = self._pass(max(last[0] + dx * i / n, 0.0), last[1] + dz * i / n, vx, vz, q,
-                                  min(width or c.edge_mm, c.edge_mm))
+                a, r = self._pass(max(last[0] + dx * i / n, 0.0), last[1] + dz * i / n, vx, vz, tool)
                 rate, moment = rate + a / n, moment + a * r / n
             if rate > 0.0:
                 per_s = max(turning, 1.0) / 60.0
@@ -188,7 +271,7 @@ def main() -> int:
     h.ready()
 
     stat = command = None
-    offset, q = (0.0, 0.0), 0
+    offset, tool = (0.0, 0.0), Tool(0, 0.0, 0.0, 0.0)
     stock, was_new, was_running, pass_ran = None, False, False, False
     last, next_poll, off_since = time.monotonic(), 0.0, None
     try:
@@ -203,7 +286,10 @@ def main() -> int:
                     stat = stat or linuxcnc.stat()
                     stat.poll()
                     offset = (stat.g5x_offset[0], stat.g5x_offset[2])
-                    q = stat.tool_table[0].orientation
+                    row = stat.tool_table[0]
+                    edge = min(blades.get(row.id, load.cfg.edge_mm), load.cfg.edge_mm)
+                    drill = row.diameter if row.orientation == 0 else 0.0
+                    tool = Tool(row.orientation, row.frontangle, row.backangle, edge, drill)
                     running = stat.task_mode == linuxcnc.MODE_AUTO and stat.interp_state != linuxcnc.INTERP_IDLE
                     start, was_running = running and not was_running, running
                 except linuxcnc.error:
@@ -221,7 +307,7 @@ def main() -> int:
             threading = h["threading"]
             rpm, motion, vx, vz = h["rpm"], h["motion-type"], h["vx"], h["vz"]
             load.step(dt, h["x"] - offset[0] - h["tool-x"], h["z"] - offset[1] - h["tool-z"], vx, vz,
-                      rpm, motion, q, blades.get(h["tool"]), threading)
+                      rpm, motion, tool, threading)
             pass_ran = threading and (pass_ran or motion == FEED)
             h["thread-done"] = pass_ran and motion == RAPID
 
