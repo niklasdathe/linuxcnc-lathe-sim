@@ -210,14 +210,17 @@ def test_live_stop_of_a_program(lcnc):
 
 def test_live_bar_pulled_out_against_the_stop(lcnc):
     # Reference: the program (bar_stop_demo.ngc): the stop stands on the spindle axis, 49 mm in front of the jaws, which
-    # are at Z -100 (IntuiLATHE). LinuxCNC G-code docs, M0. The simulated slide cannot be pushed; the real one can (IntuiLATHE #199).
+    # are at Z -100 (IntuiLATHE). LinuxCNC docs, O codes (if), parameters #5400 and #5420, M2.
     r = run(lcnc, "bar_stop", timeout=100.0)
-    assert r["ready"] and r["tool_at_the_check"] != 9  # the first stop is before anything moves
-    for when in ("stands", "stands_open", "stands_shut"):
-        assert r[when] == pytest.approx([0.0, -100.0 + 49.0], abs=1e-3), when
-    assert r["rpm"] == 0.0 and r["opened"] and r["paused_open"] and r["on_open"]
-    assert r["x_backing_off"] == pytest.approx(0.0, abs=1e-3)
-    assert r["faced"] and r["ended"] and not r["messages"], r["messages"]
+    assert r["ready"] and r["asks_first"] and r["tool_at_the_check"] != 9  # the first stop is before anything moves
+    assert r["first_run_ended"] and r["rpm"] == 0.0
+    (q,) = r["tries"]
+    for at in (r["stands"], q["stands_shut"]):
+        assert at == pytest.approx([0.0, -100.0 + 49.0], abs=1e-3)
+    assert q["opened"] and q["on_open"] and q["on_again"] and not q["asks_again"]
+    assert q["x_backing_off"] == pytest.approx(0.0, abs=1e-3)
+    assert q["faced"] and q["ended"]
+    assert len(r["messages"]) == 1 and "start this program again" in r["messages"][0], r["messages"]
 
 
 def test_live_torn_open_and_stop_button(lcnc):
