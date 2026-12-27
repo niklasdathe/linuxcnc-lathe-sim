@@ -24,12 +24,9 @@ sys.path.insert(0, os.path.join(REPO, "vismach"))
 
 def vertices(group, part):
     """Points on the exact surfaces of a part, its corners among them."""
-    scene = pytest.importorskip("step_scene")
-    try:
-        scene.program()
-    except RuntimeError as e:
-        pytest.skip(str(e))
-    return scene.points(os.path.join(MODEL, group, part + ".step"))
+    import step_scene  # noqa: PLC0415
+
+    return step_scene.points(os.path.join(MODEL, group, part + ".step"))
 
 
 def test_every_file_is_listed_and_every_listed_file_is_there():

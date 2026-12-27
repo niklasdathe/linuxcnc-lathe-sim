@@ -27,13 +27,12 @@ def wait_for_turret(timeout: float = 10.0) -> None:
     holds motion until then), so that a program's time does not include it. No effect on other machines."""
     import hal  # noqa: PLC0415
 
+    if not hal.component_exists("turret"):
+        return
     end = time.monotonic() + timeout
-    while time.monotonic() < end:
-        try:
-            if hal.get_value("turret.state") != 0 and not hal.get_value("turret.moving"):
-                return
-        except Exception:  # noqa: BLE001  no such pin: another machine
-            return
+    while hal.get_value("turret.state") == 0 or hal.get_value("turret.moving"):
+        if time.monotonic() >= end:
+            raise TimeoutError(f"the turret was not tightened within {timeout:g} s")
         time.sleep(0.02)
 
 
@@ -70,9 +69,7 @@ class Operator:
             return
         import hal  # noqa: PLC0415
 
-        try:
-            hal.get_value("tailstock.position")
-        except Exception:  # noqa: BLE001  no such pin: another machine
+        if not hal.component_exists("tailstock"):
             return
         position, run_in = order
         hal.set_p("tailstock.position", str(position))
@@ -91,10 +88,7 @@ def tailstock_least_room() -> float | None:
     """Least room between turret and tailstock since power-up, mm; None on a machine without one."""
     import hal  # noqa: PLC0415
 
-    try:
-        return float(hal.get_value("tailstock.least-room"))
-    except Exception:  # noqa: BLE001  no such pin
-        return None
+    return float(hal.get_value("tailstock.least-room")) if hal.component_exists("tailstock") else None
 
 
 def launch_env(ini: str) -> dict[str, str]:
@@ -247,10 +241,7 @@ def stage_headless_ini(
                 unit_scale = 1.0
     for k, v in sections.get("DISPLAY", []):
         if k == "MAX_FEED_OVERRIDE":
-            try:
-                max_override = float(v)
-            except ValueError:
-                pass
+            max_override = float(v)
 
     def replace_or_append(sec: str, key: str, value: str) -> None:
         items = [(k, v) for (k, v) in sections.setdefault(sec, []) if k != key]

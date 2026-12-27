@@ -46,10 +46,7 @@ def joint_for_axis(coords: str | None, axis: str) -> int | None:
     if not coords:
         return None
     letters = [c.upper() for c in coords if c.isalpha()]
-    try:
-        return letters.index(axis.upper())
-    except ValueError:
-        return None
+    return letters.index(axis.upper()) if axis.upper() in letters else None
 
 
 def axis_float(
@@ -57,18 +54,13 @@ def axis_float(
     ini_path: str,
     coords: str | None,
     axis: str,
-    legacy_idx: int,
     var: str,
 ) -> float | None:
     v = get_float(linuxcnc_dir, ini_path, f"AXIS_{axis.upper()}", var)
     if v is not None:
         return v
     j = joint_for_axis(coords, axis)
-    if j is not None:
-        v = get_float(linuxcnc_dir, ini_path, f"JOINT_{j}", var)
-        if v is not None:
-            return v
-    return get_float(linuxcnc_dir, ini_path, f"AXIS_{legacy_idx}", var)
+    return None if j is None else get_float(linuxcnc_dir, ini_path, f"JOINT_{j}", var)
 
 
 def linear_unit_scale(raw: str | None) -> float:
@@ -103,19 +95,19 @@ def main() -> int:
     lathe_raw = inivar_cmd(lcnc, ini, "DISPLAY", "LATHE")
     is_lathe = (lathe_raw or "").strip().lower() in ("1", "true", "yes", "on")
 
-    x_min = axis_float(lcnc, ini, coords, "X", 0, "MIN_LIMIT")
-    x_max = axis_float(lcnc, ini, coords, "X", 0, "MAX_LIMIT")
-    z_min = axis_float(lcnc, ini, coords, "Z", 2, "MIN_LIMIT")
-    z_max = axis_float(lcnc, ini, coords, "Z", 2, "MAX_LIMIT")
+    x_min = axis_float(lcnc, ini, coords, "X", "MIN_LIMIT")
+    x_max = axis_float(lcnc, ini, coords, "X", "MAX_LIMIT")
+    z_min = axis_float(lcnc, ini, coords, "Z", "MIN_LIMIT")
+    z_max = axis_float(lcnc, ini, coords, "Z", "MAX_LIMIT")
 
-    vx = axis_float(lcnc, ini, coords, "X", 0, "MAX_VELOCITY")
-    vz = axis_float(lcnc, ini, coords, "Z", 2, "MAX_VELOCITY")
+    vx = axis_float(lcnc, ini, coords, "X", "MAX_VELOCITY")
+    vz = axis_float(lcnc, ini, coords, "Z", "MAX_VELOCITY")
     traj_v = get_float(lcnc, ini, "TRAJ", "MAX_LINEAR_VELOCITY")
     if traj_v is None:
         traj_v = get_float(lcnc, ini, "TRAJ", "MAX_VELOCITY")
 
-    ax = axis_float(lcnc, ini, coords, "X", 0, "MAX_ACCELERATION")
-    az = axis_float(lcnc, ini, coords, "Z", 2, "MAX_ACCELERATION")
+    ax = axis_float(lcnc, ini, coords, "X", "MAX_ACCELERATION")
+    az = axis_float(lcnc, ini, coords, "Z", "MAX_ACCELERATION")
     traj_a = get_float(lcnc, ini, "TRAJ", "MAX_LINEAR_ACCELERATION")
     if traj_a is None:
         traj_a = get_float(lcnc, ini, "TRAJ", "MAX_ACCELERATION")
