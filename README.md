@@ -163,6 +163,12 @@ loses speed above three times the rated torque. A tripped drive switches the mac
 
   ![The same cuts in steel and brass, and parting with and without a blade](docs/images/issues/49/load-by-material.png)
 
+- **Edges:** the tool table gives them, counted from Z+: `I` the edge that leads along Z, `J` the one that trails. A 93° tool with
+  a 55° insert is `I87 J32`, a blade `I90 J0`; a tool without them carries no load. `D` of a drill (`Q0`) is its diameter, and
+  its hole is taken out of the bar. IntuiCAM writes all of them.
+
+  ![Load of the collar shaft before and after the edges count](docs/images/issues/sloping-cuts/collar-shaft-load.png)
+
 - **Not estimated:** threads, drills and wear. The bar's own inertia is that of steel; it counts only while the speed drops.
   The time to trip is **assumed** (2 s at peak torque); the maker's curve for this motor is not known here. After a trip, wait a second and switch the machine on again.
 

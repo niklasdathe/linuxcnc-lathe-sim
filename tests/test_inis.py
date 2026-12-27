@@ -193,7 +193,7 @@ def test_intui_lathe_tool_table_is_its_own_set():
     # Reference: IntuiLATHE mechanics/params/tools.yaml 0.3.0: `stations` is the order round the disc (T3, T7, T1, T5, free, T6, T4, T8), T2 is the tool for the free one;
     # T9 is the bar stop, which uses that place too (IntuiLATHE #199);
     # a swap part has its own number and stands in the station of the tool it replaces. D and Q as IntuiCAM posts them (D = 2 x nose
-    # radius, orientation 2 outside, 3 inside, 0 on the axis); RE 0.4 of DCMT070204 and CCMT060204 is ISO 1832's "04".
+    # radius or the drill's diameter, orientation 2 outside, 3 inside, 0 on the axis); RE 0.4 of DCMT070204 and CCMT060204 is ISO 1832's "04".
     order = [3, 7, 1, 5, 2, 6, 4, 8]
     swaps = {2: [9], 6: [10, *range(11, 17), *range(41, 46)], 8: range(21, 26), 4: [31, 32]}
     want = {t: n + 1 for n, t in enumerate(order)}
@@ -205,4 +205,4 @@ def test_intui_lathe_tool_table_is_its_own_set():
             got[int(words["T"])] = (int(words["P"]), words["D"], int(words["Q"]))
     assert {t: p for t, (p, _, _) in got.items()} == want
     assert all(p % 2 == (1 if t in (1, 2, 3, 4, 9, 31, 32) else 0) for t, (p, _, _) in got.items()), "outside tools stand in the odd stations"
-    assert got[1][1:] == (0.8, 2) and got[7][1:] == (0.8, 3) and got[6][1:] == (0.0, 0) and got[8][2] == 3
+    assert got[1][1:] == (0.8, 2) and got[7][1:] == (0.8, 3) and got[6][1:] == (10.2, 0) and got[8][2] == 3
