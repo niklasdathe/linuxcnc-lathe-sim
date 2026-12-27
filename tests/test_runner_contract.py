@@ -7,6 +7,8 @@ import os
 import subprocess
 import sys
 
+import pytest
+
 from conftest import MACHINES, REPO
 
 # Reference: the `SimResult` / `IniJson` structs IntuiCAM's linuxcnc_sim.rs deserialises
@@ -53,6 +55,28 @@ def test_run_sim_contract_and_soft_limit_flag(lcnc, tmp_path):
     assert ok["observed_z_min_mm"] == __import__("pytest").approx(-30.0, abs=0.01)
     rc, bad = run("G21 G18 G90 G54 G8\nG0 X500\nM2\n", g54x="0", g54z="0")
     assert SIM_KEYS <= set(bad) and bad["ok"] is False and bad["soft_limit_error"] is True
+
+
+def test_run_sim_starts_a_program_again(lcnc, tmp_path):
+    # Reference: LinuxCNC docs, "M2" (ends the program, the tool stays in), "O Codes" (if) and #5400, the tool in the spindle:
+    # the first start ends at Z -5 with T2, only a second one goes on to Z -9.
+    p = tmp_path / "p.ngc"
+    p.write_text("G21 G18 G90 G54 G8\no1 if [#5400 NE 2]\nT2 M6\nG0 X20 Z-5\nM2\no1 endif\nG0 Z-9\nM2\n")
+
+    table = tmp_path / "t.tbl"
+    table.write_text("T2 P2 X0 Z0 D0.8 Q2\n")
+
+    def z_min(*starts):
+        o = subprocess.run([sys.executable, os.path.join(REPO, "runner", "run_sim.py"), "--linuxcnc-dir", lcnc, "--ini",
+                            os.path.join(REPO, MACHINES["bench-linuxcnc"]["ini"]), "--ngc", str(p), "--tool-table", str(table),
+                            *starts],
+                           capture_output=True, text=True, check=False)
+        r = json.loads(o.stdout)
+        assert r["ok"], r["errors"]
+        return r["observed_z_min_mm"]
+
+    assert z_min() == pytest.approx(-5.0, abs=0.01)
+    assert z_min("--starts", "2") == pytest.approx(-9.0, abs=0.01)
 
 
 def test_run_sim_answers_two_stops_in_a_row(lcnc, tmp_path):

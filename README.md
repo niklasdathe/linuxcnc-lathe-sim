@@ -135,6 +135,9 @@ started twice, because on the real lathe an open lid switches the drives off, an
 A hard pull can push the slide of the real lathe, its motor has no brake. The position is read back from the drive, so the second
 start sees it: above 0.05 mm (our choice) it refuses and says how far.
 
+IntuiCAM posts its bar stop programs in this form (`nc_files/intuicam/collar_shaft_intui_bar_stop.ngc`). `runner/run_sim.py --starts 2`
+runs both starts of one.
+
 ![Z at the second start: refused after a push of 0.5 mm, goes on at 0.02 mm](docs/images/issues/bar-stop-second-start.png)
 
 #### Spindle load

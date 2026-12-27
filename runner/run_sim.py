@@ -9,7 +9,7 @@ accepts the `#INCLUDE`-composed inis of this repo (flattened by
 
 CLI and JSON output are the contract IntuiCAM's `linuxcnc_sim.rs` relies on:
   --linuxcnc-dir --ini --ngc [--tool-table] [--g54-x] [--g54-z] [--g55-x] [--g55-z]
-  [--feed-override] [--timeout] [--probe-z-le | --probe-x-le | --probe-always | --touch-cup]
+  [--feed-override] [--timeout] [--starts] [--probe-z-le | --probe-x-le | --probe-always | --touch-cup]
   [--stock-diameter --stock-length --stock-front [--stock-kc11 --stock-mc] [--blades]] [--result] [--trace]
   -> one JSON object on stdout (ok, timed_out, soft_limit_error, errors, messages,
   m00_pauses, tools_seen, g54_offset_mm, g55_offset_mm, observed_{x,z}_{min,max}_mm,
@@ -24,6 +24,9 @@ With `--stock-diameter` (machines with `hal/spindle_load.hal`) the load on the s
 estimated and the JSON gains `spindle_load_peak_percent` (100 = the motor's rated torque).
 `--stock-kc11` and `--stock-mc` give the bar's cutting force values (Kienzle), `--blades 3:2.0` the
 tools that are blades, with their width in mm; without them the machine's ini counts (steel C45).
+
+With `--starts 2` the program is started again when it has ended, as IntuiCAM's bar stop programs need (the lid is opened
+between the starts, which ends any program on the Intui lathe). Bounds, times, tools and trace go over all starts.
 
 On a machine with a tailstock (`hal/tailstock.hal`) the run puts it where the program's comments say at
 each M0, and the JSON gains `tailstock_room_mm`, the least room between it and the turret.
@@ -166,6 +169,7 @@ def run_outer(args: argparse.Namespace) -> int:
                     "g55_z": args.g55_z,
                     "feed_override": effective_override,
                     "timeout": args.timeout,
+                    "starts": args.starts,
                     "unit_mm": unit_mm,
                     "result": result_path,
                     "trace": bool(raw_trace),
@@ -332,6 +336,7 @@ def run_driver(cfg_path: str) -> int:
     g55_z = cfg.get("g55_z")
     feed_override = float(cfg["feed_override"])
     timeout = float(cfg["timeout"])
+    starts_left = int(cfg["starts"]) - 1
     unit_mm = float(cfg.get("unit_mm", 1.0))
     result_path = cfg["result"]
     want_trace = bool(cfg.get("trace"))
@@ -470,7 +475,7 @@ def run_driver(cfg_path: str) -> int:
             c.auto(linuxcnc.AUTO_RUN, 0)
             saw_active = False
             poll_dt = 0.002 if feed_override <= 1.5 else 0.01
-            start_t = time.monotonic()
+            start_t = started_t = time.monotonic()
             deadline = start_t + timeout
 
             while True:
@@ -495,13 +500,20 @@ def run_driver(cfg_path: str) -> int:
                 if errors and s.interp_state == linuxcnc.INTERP_IDLE:
                     break
                 if saw_active and s.interp_state == linuxcnc.INTERP_IDLE and not paused and s.queue == 0:
+                    if starts_left > 0:
+                        starts_left -= 1
+                        saw_active = False
+                        c.wait_complete(2.0)
+                        c.auto(linuxcnc.AUTO_RUN, 0)
+                        started_t = time.monotonic()
+                        continue
                     program_elapsed_s = time.monotonic() - start_t
                     time.sleep(0.05)
                     s.poll()
                     drain_errors(e, errors, linuxcnc, messages)
                     record_sample(track_motion=True)
                     break
-                if not saw_active and (time.monotonic() - start_t) > 1.0 and s.interp_state == linuxcnc.INTERP_IDLE:
+                if not saw_active and (time.monotonic() - started_t) > 1.0 and s.interp_state == linuxcnc.INTERP_IDLE:
                     break
                 if time.monotonic() >= deadline:
                     timed_out = True
@@ -654,6 +666,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--g55-z", type=float, default=None)
     ap.add_argument("--feed-override", type=float, default=25.0)
     ap.add_argument("--timeout", type=float, default=30.0)
+    ap.add_argument("--starts", type=int, default=1, help="how many times the program is started, one after the other")
     ap.add_argument("--probe-z-le", type=float, default=None)
     ap.add_argument("--probe-x-le", type=float, default=None)
     ap.add_argument("--probe-always", type=int, default=None)
@@ -685,6 +698,8 @@ def main() -> int:
         ap.error(f"unrecognized arguments: {' '.join(unknown)}")
     if not args.ini or not args.ngc:
         ap.error("--ini and --ngc are required")
+    if args.starts < 1:
+        ap.error("--starts must be at least 1")
     if (args.stock_kc11 is None) != (args.stock_mc is None):
         ap.error("--stock-kc11 and --stock-mc go together")
     if args.stock_kc11 is not None and not (args.stock_kc11 > 0.0 and 0.0 <= args.stock_mc < 1.0):
