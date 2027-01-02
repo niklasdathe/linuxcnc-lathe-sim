@@ -398,6 +398,15 @@ standard, a closed form, the LinuxCNC documentation, or a known implementation).
 | `test_intui_model.py` | Intui lathe's meshes: every file listed and triangle counts right, chuck and jaws on the spindle axis, tool tip at the reference, disc size, machine width | sizes in IntuiLATHE's `mechanics/params/` and requirement R20 |
 | `test_intuicam_programs.py` | three IntuiCAM-posted programs (`nc_files/intuicam/`) run clean, no soft-limit error, tool order = program `T` words, X/Z envelope within stock/part bounds | IntuiCAM output; bounds in `nc_files/intuicam/SOURCE.md` |
 
+## Share of the product vision
+
+The [product vision](https://github.com/niklasdathe/IntuiDATHE/blob/main/docs/vision.md) wants a lathe that measures, corrects and goes on after a stop. That
+can only be tested here if the virtual lathe is not perfect: tools that cut beside the mark, wear,
+bending, heat, a power cut in the middle ([#103](https://github.com/niklasdathe/linuxcnc-lathe-sim/issues/103)). Switched off by default, so that the
+recorded runs of IntuiCAM and IntuiGUI stay as they are.
+
+![Measure while there is still material to cut](https://raw.githubusercontent.com/niklasdathe/IntuiDATHE/main/docs/images/vision/correct.png)
+
 ## License
 
 Proprietary, all rights reserved: see [`LICENSE`](LICENSE). No permission is given to use, copy,
