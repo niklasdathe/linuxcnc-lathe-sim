@@ -8,6 +8,9 @@ hostmot2(9) and hm2_spix(9), and what the running driver writes and reads. No dr
 interface board (not designed yet, IntuiLATHE `mechanics/docs/control-board.md`), `a6_drive_sim.py`, `lid_sim.py`,
 `intui_turret_sim.py`. The RS485 bus is a pseudo terminal, where the lathe has a USB adapter.
 
+The lathe's time goes on with LinuxCNC's servo cycles (class `Time`), so a computer that stops for a moment stops the lathe too.
+Only the board's watchdog and the bus look at the real clock.
+
 What it shows: LinuxCNC's driver, our wiring list, scales, the bus and the sequences fit together. What it cannot show:
 timing on a real Raspberry Pi, noise, and whether the real drives do what their manual says.
 """
@@ -100,6 +103,29 @@ class Bus:
         return self._out.pop(0)[1] if self._out and self._out[0][0] <= now else b""
 
 
+class Time:
+    """The lathe's own time. Pulses go on at the last speed until LinuxCNC's next cycle. By the real clock a computer busy with
+    something else for 15 ms would let a slide at 167 mm/s run 2.5 mm too far, a following error that says nothing about the
+    lathe. So every cycle is worth its period, and the real clock counts only while no cycles come: before LinuxCNC starts
+    and after it has died, when the watchdog has bitten."""
+
+    def __init__(self, period: float, alone: float, real: float):
+        self.period, self.alone = period, alone  # s: of the servo thread; without a cycle until the real clock counts
+        self.now = self._real = self._cycle_at = real
+        self._cycles = 0
+
+    def look(self, real: float, cycles: int) -> float:
+        """`cycles`: how many LinuxCNC has begun in all. Returns the time that has passed for the lathe."""
+        before = self.now
+        if cycles != self._cycles:
+            self.now += (cycles - self._cycles) * self.period
+            self._cycles, self._cycle_at = cycles, real
+        elif real - self._cycle_at > self.alone:
+            self.now += real - self._real
+        self._real = real
+        return self.now - before
+
+
 class Board:
     """The registers of the board. `inputs` holds the level of every pin from outside, `steps` the pulses that came out."""
 
@@ -115,7 +141,7 @@ class Board:
         self._latched = self._control = 0
         self._zero = 0
         self.packets = 0
-        self.now = self._cookie = 0.0
+        self.now = self._real = self._cookie = 0.0
         self.bitten = False
 
     # ---- what comes out
@@ -141,11 +167,12 @@ class Board:
         return high if self._bit(0x1400, PWM) else 1.0 - high
 
     # ---- time
-    def run(self, now: float, counts: float, speed: float) -> None:
-        """`counts` of the encoder at this moment and its counts per second."""
+    def run(self, now: float, counts: float, speed: float, real: float | None = None) -> None:
+        """`counts` of the encoder at this moment and its counts per second. `real`: the clock of the watchdog, if another."""
         dt, self.now = now - self.now if self.now else 0.0, now
+        self._real = now if real is None else real
         timer = self._w(0x0C00)
-        if self._cookie and not timer >> 31 and now - self._cookie > (timer + 1) / CLOCK:
+        if self._cookie and not timer >> 31 and self._real - self._cookie > (timer + 1) / CLOCK:
             self.bitten = True
         for k in range(STEPS):
             if not self.bitten:
@@ -199,7 +226,7 @@ class Board:
         elif at == 0x3100:
             self._control = v & 0xFFFF
         elif at == 0x0E00 and v >> 24 == 0x5A:
-            self._cookie = self.now or time.monotonic()
+            self._cookie = self._real or time.monotonic()
         elif at == 0x0D00:
             self.bitten = False
 
@@ -222,14 +249,29 @@ class Board:
                 i, at = i + 1, at + step & 0xFFFF
         return struct.pack(f">{len(out)}I", *out)
 
-    def packet(self, d: bytes) -> bytes:
+    @staticmethod
+    def body(d: bytes) -> bytes:
         """What spidev_bench.c sends: the length and the bytes of each transfer of one message."""
         i, body = 0, bytearray()
         while i + 4 <= len(d):
             n = struct.unpack_from("<I", d, i)[0]
             body += d[i + 4 : i + 4 + n]
             i += 4 + n
-        return self.message(bytes(body))
+        return bytes(body)
+
+    @staticmethod
+    def begins_cycle(d: bytes) -> bool:
+        """Whether this message reads the step counters, which LinuxCNC's driver does once in every servo cycle."""
+        i = 0
+        while i + 4 <= len(d):
+            head = struct.unpack_from(">I", d, i)[0]
+            command, n = head >> 12 & 15, head >> 4 & 127
+            if command not in (10, 11):
+                break
+            if command == 10 and head >> 16 == 0x2100:
+                return True
+            i += 4 + 4 * n
+        return False
 
 
 def main() -> int:
@@ -280,12 +322,10 @@ def main() -> int:
     sock.bind(("127.0.0.1", PORT))
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     pushed = {"x": 0.0, "z": 0.0}
-    last, seen = time.monotonic(), 0.0
+    clock, cycles, seen = Time(num("EMCMOT", "SERVO_PERIOD") / 1e9, 1.25 * num("BOARD", "WATCHDOG_NS") / 1e9, time.monotonic()), 0, 0.0
 
-    def world(now: float) -> None:
-        """Everything behind the terminals."""
-        nonlocal last
-        dt, last = now - last, now
+    def world(dt: float) -> None:
+        """Everything behind the terminals, `dt` later."""
         stop.weld1, stop.weld2, stop.stop2_stuck = h["weld-1"], h["weld-2"], h["stop-2-stuck"]
         stop.step(h["latch"], h["magnet"], h["stop"], board.low(CONTACTORS))
         for name, d in axes.items():
@@ -309,7 +349,7 @@ def main() -> int:
         h["turret-motor"] = board.steps[2] / turret_steps
         h["packets"], h["frames"] = board.packets & 0xFFFFFFFF, bus.frames & 0xFFFFFFFF
 
-    world(last)
+    world(0.0)
     h.ready()
     try:
         while True:
@@ -320,13 +360,16 @@ def main() -> int:
                 bus.take(now, os.read(line, 256))
             if reply := bus.give(now):
                 os.write(line, reply)
+            d = board.body(d)
+            cycles += board.begins_cycle(d)
+            passed = clock.look(now, cycles)
             rps = spindle.rpm / spindle.belt / 60.0
-            board.run(now, (spindle.revs + rps * (now - last)) * counts_per_rev, rps * counts_per_rev)
-            if d and (reply := board.packet(d)):
+            board.run(clock.now, (spindle.revs + rps * passed) * counts_per_rev, rps * counts_per_rev, now)
+            if d and (reply := board.message(d)):
                 sock.sendto(reply, sender)
-            if now - seen >= 0.001:
+            if passed or now - seen >= 0.001:  # inputs change without LinuxCNC too
                 seen = now
-                world(now)
+                world(passed)
     except KeyboardInterrupt:
         os.unlink(port)
         return 0

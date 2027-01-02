@@ -44,6 +44,14 @@ def values(frame: bytes, station: int, layout: str) -> tuple | None:
     return struct.unpack(layout, struct.pack(f"<{size // 2}H", *struct.unpack(f">{size // 2}H", frame[3:-2])))
 
 
+def find(got: bytes, station: int, layout: str) -> tuple | None:
+    """The answer of `station` among what came in. A late answer to an earlier request may stand before it: an answer from
+    another station does not end the waiting (Modbus over serial line V1.02, 2.4.1). Taken for the answer, it would be a miss,
+    and so would every following one, each asked while the one before is still on its way."""
+    size = 5 + struct.calcsize(layout)
+    return next((v for k in range(len(got) - size + 1) if (v := values(got[k : k + size], station, layout)) is not None), None)
+
+
 class Bus:
     """`ask` reads one device. A device is lost when three answers in a row were missing or wrong."""
 
@@ -68,18 +76,17 @@ class Bus:
 
     def ask(self, name: str) -> tuple | None:
         station, start, layout = DEVICES[name]
-        size, got = struct.calcsize(layout), b""
+        size, got, v = struct.calcsize(layout), b"", None
         if self.open():
             try:
                 termios.tcflush(self.fd, termios.TCIFLUSH)
                 os.write(self.fd, request(station, start, size // 2))
                 end = time.monotonic() + self.timeout
-                while len(got) < 5 + size and (left := end - time.monotonic()) > 0:
-                    if select.select((self.fd,), (), (), left)[0]:
-                        got += os.read(self.fd, 64)
+                while v is None and select.select((self.fd,), (), (), max(0.0, end - time.monotonic()))[0]:
+                    got += os.read(self.fd, 64)
+                    v = find(got, station, layout)
             except (OSError, termios.error):  # the adapter was pulled out
                 self.close()
-        v = values(got, station, layout)
         self.misses[name] = 0 if v is not None else min(self.misses[name] + 1, 3)
         return v
 

@@ -130,8 +130,13 @@ class Desk:
         self.c.mdi(line)
 
     def ask(self) -> None:
+        """Presses the button for the lid as an operator does: once the last line is done, as the lid refuses while one runs, and
+        until the control has taken it."""
+        self.c.wait_complete(2.0)
+        said = len(self.log)
         self.set("lid.ask", 1)
         self.pause(0.05)
+        self.wait(lambda: self.state() == 1 or self.pin("lid.unlock") or not self.pin("lid.shut") or len(self.log) > said, 1.0)
         self.set("lid.ask", 0)
 
     def rpm(self) -> float:

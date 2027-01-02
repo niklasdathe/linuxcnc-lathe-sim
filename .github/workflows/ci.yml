@@ -50,7 +50,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends xvfb libglu1-mesa
           python3 -m pip install --quiet pytest PyOpenGL glfw
       - name: LinuxCNC's vismach.py at the pinned commit (run as is, never copied in)
-        run: curl -sSfL -o /tmp/vismach.py https://raw.githubusercontent.com/LinuxCNC/linuxcnc/f6d2c4efbe7be7a5d8fd3aef4f9cd42fc2ee022f/lib/python/vismach.py
+        run: curl -sSfL --retry 5 --retry-delay 5 --retry-all-errors -o /tmp/vismach.py https://raw.githubusercontent.com/LinuxCNC/linuxcnc/f6d2c4efbe7be7a5d8fd3aef4f9cd42fc2ee022f/lib/python/vismach.py
       - name: Static tests, recorded-trace replay and Vismach read-back (no LinuxCNC build; live tests skip)
         run: VISMACH_PY=/tmp/vismach.py xvfb-run -a python3 -m pytest tests -q -ra
 
