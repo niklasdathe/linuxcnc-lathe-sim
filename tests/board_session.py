@@ -59,6 +59,7 @@ class Bench(Desk):
             self.s.poll()
         except self.l.error:
             return
+        self.path.append((self.s.actual_position[0], self.s.actual_position[2]))
         while (m := self.e.poll()) is not None:
             self.log.append(m[1].strip())
 

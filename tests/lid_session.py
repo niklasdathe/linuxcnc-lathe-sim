@@ -61,6 +61,7 @@ class Desk:
         self.log: list[str] = []
         self.t0 = time.monotonic()
         self.series: list[list[float]] = []
+        self.path: list[tuple[float, float]] = []  # X and Z at every look, here and on the bench
         self.wait(self._answers, 10.0)
 
     def _answers(self) -> bool:
@@ -84,6 +85,7 @@ class Desk:
             self.s.poll()
         except self.l.error:
             return
+        self.path.append((self.s.actual_position[0], self.s.actual_position[2]))
         self.series.append([time.monotonic() - self.t0, self.pin("spindle_ramp.out"), self.pin("lid-sim.angle"),
                             self.pin("lid.shut"), self.pin("lid.state"), self.s.actual_position[0],
                             self.s.actual_position[2]])
@@ -244,10 +246,12 @@ def bar_stop(d: Desk, pushes: tuple = (0.0,), program: str = "intui_lathe/bar_st
         q["on_again"] = bool(d.s.enabled) or d.switch_on()
         d.pause(0.3)
         q["stands_shut"], q["tool"] = where(), d.s.tool_in_spindle
+        start = len(d.path)
         d.program(text)
         q["asks_again"] = bool(d.s.paused)
         q["goes_on"] = d.wait(lambda: d.s.actual_position[2] > front + 1.0, 2.0)
-        q["x_backing_off"] = d.s.actual_position[0]  # along Z first, the bar still in front of the stop
+        # along Z first, the bar still in front of the stop: every look taken there, as a late one may find X on its way
+        q["x_backing_off"] = max((x for x, z in d.path[start:] if z <= front + 1.0), key=abs, default=q["stands_shut"][0])
         q["faced"] = q["goes_on"] and d.wait(lambda: d.s.tool_in_spindle == 1 and d.rpm() > 100, 25.0)
         if q["faced"] and not to_the_end:
             d.c.abort()

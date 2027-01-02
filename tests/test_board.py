@@ -297,7 +297,7 @@ def test_bar_stop_goes_on_after_the_lid_and_refuses_a_pushed_slide(lcnc, scenari
     assert hard["stands_shut"][1] == pytest.approx(front + 0.5, abs=2e-3)
     assert not hard["goes_on"] and any("pushed 0.5" in m.lower() for m in hard["messages"]), hard["messages"]
     assert good["stands_shut"][1] == pytest.approx(front + 0.02, abs=2e-3)
-    assert good["goes_on"] and good["faced"] and not any("pushed" in m.lower() for m in good["messages"])
+    assert good["goes_on"] and good["faced"] and not any("pushed" in m.lower() for m in good["messages"]), good
 
 
 def test_stop_button(lcnc):
