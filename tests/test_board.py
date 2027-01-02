@@ -9,9 +9,13 @@ our own choice: regression only. None of this shows how the real board and drive
 from __future__ import annotations
 
 import os
+import pty
 import re
 import struct
 import sys
+import threading
+import time
+import tty
 from types import SimpleNamespace
 
 import pytest
@@ -231,7 +235,68 @@ def test_dead_encoder_stops_the_lathe():
     assert not m.p.ok and "encoder" in m.said[-1]
 
 
+def test_a_late_answer_is_one_miss_not_many():
+    # Reference: Modbus over serial line V1.02, 2.4.1, state diagram of the master: an answer from an unexpected station is not
+    # the answer, the waiting goes on (from memory, unverified). Here X answers after the timeout, while Z is being asked.
+    near, far = pty.openpty()
+    tty.setraw(far)
+    bus = drive_bus.Bus(os.ttyname(far), timeout=0.2)
+    x, z = a6.AxisDrive(1, 10000, 2.0), a6.AxisDrive(2, 10000, 3.0)
+    for s in (x, z):
+        s.step(10.0, True, True, 0.0)  # mains on, started
+    late = x.answer(drive_bus.request(1, 0x4018, 2))
+    try:
+        for name, drive in (("z", z), ("x", x), ("z", z)):
+            def line(drive=drive):
+                frame = os.read(near, 64)
+                os.write(near, late if drive is z else z.answer(drive_bus.request(2, 0x4018, 2)))
+                time.sleep(0.02)
+                os.write(near, drive.answer(frame))
+
+            t = threading.Thread(target=line)
+            t.start()
+            got = bus.ask(name)
+            t.join()
+            assert got is not None and got[0] == struct.unpack("<i", struct.pack("<2H", *(drive.registers()[0x4018 + k] for k in (0, 1))))[0]
+            assert bus.misses[name] == 0
+    finally:
+        bus.close(), os.close(near), os.close(far)
+
+
+def test_the_lathes_time_stands_still_with_the_computer():
+    # Reference: closed form: cycles x period; the real clock only while LinuxCNC is not there
+    t = mesa.Time(0.001, 0.25, 100.0)
+    assert t.look(100.1, 0) == 0.0 and t.look(100.3, 0) == pytest.approx(0.2)  # before LinuxCNC starts
+    start = t.now
+    for k in range(1, 11):
+        t.look(100.3 + k / 1000, k)
+    assert t.now - start == pytest.approx(0.010)
+    assert t.look(100.4, 10) == 0.0  # the computer does something else for 90 ms
+    assert t.look(100.4001, 100) == pytest.approx(0.090)  # LinuxCNC makes up for its cycles at once
+    t.look(100.64, 100)
+    assert t.now - start == pytest.approx(0.100)
+    t.look(100.66, 100), t.look(101.66, 100)  # LinuxCNC is dead
+    assert t.now - start == pytest.approx(0.100 + 1.02)
+
+
 # ---- live, LinuxCNC with its own board driver
+def test_a_slow_start_is_no_welded_contactor(lcnc):
+    # Reference: LinuxCNC's start script `linuxcnc`: the task runs before the HAL files are loaded, `halcmd start` comes after the
+    # last of them. Until then no input is read. Here the last file takes a second, longer than [DRIVES]CONTACTOR_S.
+    r = run(lcnc, "switched_on", halfile="loadusr -w sleep 1\n")
+    assert r["on"] and r["state"] == dp.READY and not any("contactor" in t for t in r["log"]), r["log"]
+
+
+def test_a_busy_computer_is_no_fault_of_the_lathe(lcnc):
+    # Reference: closed form: 30 ms at [JOINT_1]MAX_VELOCITY are 5 mm, five times FERROR, if the slide ran on without LinuxCNC; G53 G0
+    # ends where it says
+    assert 0.03 * num("JOINT_1", "MAX_VELOCITY") > 4 * num("JOINT_1", "FERROR")
+    r = run(lcnc, "busy_computer")
+    assert r["ready"] and r["on"] and r["opened"], r["log"]
+    for arrived, want, at in r["at"]:
+        assert arrived and at == pytest.approx(want, abs=2e-3), r["log"]
+
+
 @pytest.fixture(scope="module")
 def day(lcnc):
     return run(lcnc, "day")

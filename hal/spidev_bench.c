@@ -97,7 +97,10 @@ static int message(int fd, struct spi_ioc_transfer *t, int n)
     }
     while (recv(fd, in, sizeof in, MSG_DONTWAIT) >= 0) /* a late answer to an earlier message */
         ;
-    if (send(fd, out, used, 0) < 0 || recv(fd, in, sizeof in, 0) != (ssize_t)total)
+    ssize_t got = send(fd, out, used, 0);
+    while (got >= 0 && (got = recv(fd, in, sizeof in, 0)) < 0 && errno == EINTR) /* a stopped process goes on: no error of the board */
+        got = 0;
+    if (got != (ssize_t)total)
         return errno = EIO, -1;
     for (int i = 0, at = 0; i < n; at += t[i].len, i++)
         if (t[i].rx_buf)

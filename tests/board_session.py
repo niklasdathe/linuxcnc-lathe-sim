@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,7 +25,8 @@ from lid_session import Desk, bar_stop  # noqa: E402
 FOLDER = os.path.join(REPO, "configs", "intui_lathe_7c81")
 
 
-def run(lcnc_dir: str, scenario: str, ini_set: dict | None = None, timeout: float = 120.0) -> dict:
+def run(lcnc_dir: str, scenario: str, ini_set: dict | None = None, timeout: float = 120.0, halfile: str | None = None) -> dict:
+    """`halfile`: HAL commands that are loaded last, before LinuxCNC's threads start."""
     from lcnc_session import _replace_ini  # noqa: PLC0415
     from run_headless import launch_env, lcnc_python, stage_headless_ini  # noqa: PLC0415
 
@@ -34,8 +37,12 @@ def run(lcnc_dir: str, scenario: str, ini_set: dict | None = None, timeout: floa
         with open(os.path.join(FOLDER, "tool.tbl"), encoding="utf-8") as a, open(table, "w", encoding="utf-8") as b:
             b.write(a.read())
         open(os.path.join(tmp, "sim.var"), "w").close()
+        last = os.path.join(tmp, "last.hal")
+        with open(last, "w", encoding="utf-8") as fh:
+            fh.write(halfile or "")
         stage_headless_ini(os.path.join(FOLDER, "intui_lathe_7c81_bench.ini"), ini, display_cmd=display,
-                           param_file=os.path.join(tmp, "sim.var"), tool_table=table, python=python)
+                           param_file=os.path.join(tmp, "sim.var"), tool_table=table, python=python,
+                           extra_halfiles=[last] if halfile else None)
         for (sec, key), value in (ini_set or {}).items():
             _replace_ini(ini, sec, key, value)
         with open(display, "w", encoding="utf-8") as fh:
@@ -264,6 +271,54 @@ def crash(d: Bench) -> dict:
     d.pause(0.5)
     r["on_without_battery"] = d.switch_on(12.0)
     return r
+
+
+def process(name: str) -> int:
+    """Number of the running HAL component `name`, a Python file."""
+    for n in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            with open(f"/proc/{n}/cmdline", "rb") as fh:
+                words = fh.read().split(b"\0")
+        except OSError:  # ended meanwhile
+            continue
+        if any(os.path.basename(w) == name.encode() for w in words[1:2]):
+            return int(n)
+    raise LookupError(name)
+
+
+def hold_up(number: int, seconds: float) -> None:
+    """Stops a process for a moment, as a busy computer does."""
+    os.kill(number, signal.SIGSTOP)
+    time.sleep(seconds)
+    os.kill(number, signal.SIGCONT)
+
+
+def busy_computer(d: Bench) -> dict:
+    """The stand-in for the board stops for 30 ms again and again during rapid moves, then the lid's control for 80 ms just as
+    its button is pressed."""
+    r = {"ready": d.ready(), "at": []}
+    board, lid = process("mesa_7c81_sim.py"), process("lid_lock.py")
+    for x, z in ((55, 150), (40, 60), (55, 150), (40, 60)):
+        d.mdi(f"G21 G8 G90 G53 G0 X{x} Z{z}")
+        for _ in range(4):
+            time.sleep(0.1)
+            hold_up(board, 0.03)
+        r["at"].append([d.there(x, z), [x, z] * 2, d.at()])
+    r["on"] = bool(d.s.enabled)
+    d.mdi("M3 S600")
+    d.wait(lambda: d.pin("spindle.0.at-speed"))
+    d.mdi("M5")
+    t = threading.Thread(target=hold_up, args=(lid, 0.08))
+    t.start()
+    d.ask()
+    t.join()
+    d.set("lid-sim.open", 1)
+    r["opened"] = d.wait(lambda: d.pin("lid-sim.angle") > 70.0, 8.0)
+    return r
+
+
+def switched_on(d: Bench) -> dict:
+    return {"on": d.switch_on(), "state": d.pin("power.state")}
 
 
 def pulled_too_hard(d: Bench) -> dict:

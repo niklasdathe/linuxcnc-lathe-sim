@@ -240,9 +240,13 @@ def main() -> int:
             if status is not None:  # the inputs mean nothing before LinuxCNC runs
                 try:
                     status.poll()
-                    status = None
                 except linuxcnc.error:
                     continue
+                # LinuxCNC's task answers before its start script has loaded the last HAL file and started the threads
+                # (`halcmd start`). Until then every input is still off, which would look like a welded contactor.
+                if not hal.get_value("motion.servo.last-period"):
+                    continue
+                status = None
             now = time.monotonic()
             pressed = h["latch"] and not h["after-stop"]
             power.step(now, SimpleNamespace(
